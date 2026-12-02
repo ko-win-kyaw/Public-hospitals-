@@ -142,19 +142,7 @@
             return null;
         }
     }
-
-    // Register independently of Notification-tab navigation.
-    if (document.readyState === 'loading') {
-        document.addEventListener(
-            'DOMContentLoaded',
-            () => {
-                void registerEmotionServiceWorker();
-            },
-            { once: true }
-        );
-    } else {
-        void registerEmotionServiceWorker();
-    }
+    window.emotionRegisterServiceWorker = registerEmotionServiceWorker;
 
     // ============================================================
     // MODULE 1: LIVE PAGE
@@ -633,51 +621,58 @@
                     'user.html';
             };
 
-        document.addEventListener(
-            'DOMContentLoaded',
-            async () => {
-                const streamId =
-                    getStreamId();
+        function startLivePageWhenReady() {
+            const startLivePage = async () => {
+                const streamId = getStreamId();
 
-                if (
-                    !isValidUUID(
-                        streamId
-                    )
-                ) {
+                if (!isValidUUID(streamId)) {
                     return;
                 }
 
-                if (
-                    liveInitialized
-                ) {
+                if (liveInitialized) {
                     return;
                 }
 
                 liveInitialized = true;
 
-                await Promise.allSettled([
+                const results = await Promise.allSettled([
                     monitorStream(),
                     loadLiveChat()
                 ]);
-            }
-        );
 
+                results.forEach((result, index) => {
+                    if (result.status === 'rejected') {
+                        console.warn(
+                            index === 0
+                                ? '[LIVE] Stream initialization failed:'
+                                : '[LIVE] Chat initialization failed:',
+                            result.reason
+                        );
+                    }
+                });
+            };
+
+            if (document.readyState === 'loading') {
+                document.addEventListener(
+                    'DOMContentLoaded',
+                    () => {
+                        void startLivePage();
+                    },
+                    { once: true }
+                );
+            } else {
+                void startLivePage();
+            }
+        }
+        startLivePageWhenReady();
         window.addEventListener(
             'pagehide',
             () => {
                 cleanupLiveRealtime();
             }
         );
-
-        console.log(
-            '✅ Live Module Initialized'
-        );
+        console.log('✅ Live Module Initialized');
     }
-
-    // ============================================================
-    // MODULE 2: NOTIFICATION
-    // ============================================================
-
     function initNotificationPage() {
         // --------------------------------------------------------
         // GLOBAL STATE
@@ -907,7 +902,20 @@ let notiTabInitialized = false;
                 'btnTestNotification'
             );
 
-            if (testButton) {
+            if (!testButton) {
+                return;
+            }
+
+            const hostname = window.location.hostname.toLowerCase();
+
+            const isLocalDevelopment =
+                hostname === 'localhost' ||
+                hostname === '127.0.0.1' ||
+                hostname === '[::1]' ||
+                hostname.endsWith('.localhost');
+
+            // Keep the test button only on local development.
+            if (!isLocalDevelopment) {
                 testButton.remove();
             }
         }
@@ -1065,44 +1073,27 @@ let notiTabInitialized = false;
             return permission;
         }
 
-        async function showBrowserNotification(
-            notification
-        ) {
+        async function showBrowserNotification(notification) {
             try {
                 if (
-                    typeof Notification === 'undefined'
+                    typeof Notification === 'undefined' ||
+                    Notification.permission !== 'granted'
                 ) {
                     return;
                 }
 
-                let permission =
-                    Notification.permission;
-
-                /*
-                 * If the user has not been asked yet,
-                 * ask now (first notification).
-                 */
-                if (permission === 'default') {
-                    permission =
-                        await requestNotificationPermission();
-                }
-
-                if (permission !== 'granted') {
+                if (!notification || typeof notification !== 'object') {
                     return;
                 }
 
-                const title =
-                    getNotificationTitle(notification);
-
-                const body =
-                    safeText(notification.message);
+                const title = getNotificationTitle(notification);
+                const body = safeText(notification.message);
 
                 const EMOTION_LOGO_URL =
-                   'https://i.ibb.co/hkJzg6r/Gallery-1791712750655.jpg';
-                
+                    'https://i.ibb.co/hkJzg6r/Gallery-1791712750655.jpg';
 
                 const options = {
-                    body: body,
+                    body,
                     icon: EMOTION_LOGO_URL,
                     badge: EMOTION_LOGO_URL,
                     tag: `emotion-noti-${
@@ -1112,60 +1103,60 @@ let notiTabInitialized = false;
                     requireInteraction: false,
                     silent: false,
                     data: {
-                        notificationId: notification.id,
-                        userId: notification.user_id,
-                        createdAt: notification.created_at
+                        notificationId: safeText(notification.id),
+                        userId: safeText(notification.user_id),
+                        createdAt: safeText(notification.created_at)
                     }
                 };
 
                 let nativeNotification = null;
 
                 try {
-                    nativeNotification =
-                        new Notification(title, options);
-                } catch (_) {
-                    /*
-                     * Some environments (e.g. iOS Safari without
-                     * PWA install) throw when creating a
-                     * Notification directly. We swallow that
-                     * and rely on the in-app toast instead.
-                     */
-                    nativeNotification = null;
+                    nativeNotification = new Notification(
+                        title,
+                        options
+                    );
+                } catch (error) {
+                    // Unsupported browser/PWA context.
+                    // In-app toast remains available.
+                    console.info(
+                        '[NOTI] Native notification unavailable:',
+                        error?.message || error
+                    );
+                    return;
                 }
 
-                if (nativeNotification) {
-                    nativeNotification.onclick = function () {
-                        try {
-                            window.focus();
-                        } catch (_) {}
+                nativeNotification.onclick = function () {
+                    try {
+                        window.focus();
+                    } catch (_) {}
 
-                        if (
-                            typeof window.showTab ===
-                            'function'
-                        ) {
-                            window.showTab('notiTab');
+                    try {
+                        if (typeof window.showTab === 'function') {
+                            void window.showTab('notiTab');
                         }
+                    } catch (error) {
+                        console.warn(
+                            '[NOTI] Notification click handling failed:',
+                            error
+                        );
+                    }
 
-                        try {
-                            nativeNotification.close();
-                        } catch (_) {}
-                    };
+                    try {
+                        nativeNotification.close();
+                    } catch (_) {}
+                };
 
-                    /*
-                     * Auto-close after 8 seconds if the user
-                     * does not interact with it.
-                     */
-                    setTimeout(() => {
-                        try {
-                            nativeNotification.close();
-                        } catch (_) {}
-                    }, 8000);
-                }
+                setTimeout(() => {
+                    try {
+                        nativeNotification.close();
+                    } catch (_) {}
+                }, 8000);
 
-            } catch (err) {
+            } catch (error) {
                 console.warn(
                     '[NOTI] Browser notification error:',
-                    err
+                    error
                 );
             }
         }
@@ -3510,7 +3501,9 @@ let notiTabInitialized = false;
     // Automatically subscribe when permission is already granted.
     // ============================================================
 
-    let emotionAutoPushPromise = null;
+    const emotionAutoPushPromises = new Map();
+
+    let emotionAutoPushQueue = Promise.resolve();
 
     async function emotionAutoSubscribePush() {
         if (
@@ -3520,71 +3513,127 @@ let notiTabInitialized = false;
             return false;
         }
 
-        if (emotionAutoPushPromise) {
-            return emotionAutoPushPromise;
-        }
+        try {
+            const supabase = window.supabaseClient;
 
-        emotionAutoPushPromise = (async function () {
-            try {
-                const supabase = window.supabaseClient;
-
-                if (
-                    !supabase ||
-                    !supabase.auth ||
-                    typeof supabase.auth.getUser !== 'function'
-                ) {
-                    return false;
-                }
-
-                const { data, error } =
-                    await supabase.auth.getUser();
-
-                if (error || !data?.user) {
-                    return false;
-                }
-
-                // Verify that this device has completed active-device binding.
-                if (typeof window.getDeviceId !== 'function') {
-                    return false;
-                }
-
-                const deviceId = window.getDeviceId();
-
-                if (
-                    typeof deviceId !== 'string' ||
-                    !/^dev_[A-Za-z0-9-]{8,100}$/.test(deviceId)
-                ) {
-                    return false;
-                }
-
-                if (
-                    typeof window.emotionEnablePushNotifications !==
-                    'function'
-                ) {
-                    return false;
-                }
-
-                return await window.emotionEnablePushNotifications();
-
-            } catch (error) {
-                console.warn(
-                    '[EmotioN Push] Auto-subscribe failed:',
-                    error
-                );
-
+            if (
+                !supabase ||
+                !supabase.auth ||
+                typeof supabase.auth.getUser !== 'function' ||
+                typeof window.getDeviceId !== 'function'
+            ) {
                 return false;
             }
-        })();
 
-        try {
-            return await emotionAutoPushPromise;
-        } finally {
-            emotionAutoPushPromise = null;
+            const {
+                data,
+                error
+            } = await supabase.auth.getUser();
+
+            if (error || !data?.user?.id) {
+                return false;
+            }
+
+            const userId = data.user.id;
+            const deviceId = window.getDeviceId();
+
+            if (
+                typeof deviceId !== 'string' ||
+                !/^dev_[A-Za-z0-9-]{8,100}$/.test(deviceId)
+            ) {
+                return false;
+            }
+
+            if (
+                typeof window.emotionEnablePushNotifications !==
+                'function'
+            ) {
+                return false;
+            }
+
+            // Deduplicate by the exact account/device pair.
+            const contextKey = `${userId}:${deviceId}`;
+
+            const existingPromise =
+                emotionAutoPushPromises.get(contextKey);
+
+            if (existingPromise) {
+                return await existingPromise;
+            }
+
+            const task = emotionAutoPushQueue
+                .catch(() => undefined)
+                .then(async () => {
+                    try {
+                        // Recheck identity after waiting in the queue.
+                        const {
+                            data: latestData,
+                            error: latestError
+                        } = await supabase.auth.getUser();
+
+                        if (
+                            latestError ||
+                            latestData?.user?.id !== userId
+                        ) {
+                            return false;
+                        }
+
+                        const latestDeviceId =
+                            window.getDeviceId();
+
+                        if (latestDeviceId !== deviceId) {
+                            return false;
+                        }
+
+                        // The canonical function performs its own
+                        // session and active-device verification.
+                        return await window
+                            .emotionEnablePushNotifications();
+
+                    } catch (error) {
+                        console.warn(
+                            '[EmotioN Push] Auto-subscribe failed:',
+                            error
+                        );
+
+                        return false;
+                    }
+                });
+
+            // Keep the queue usable even if an operation rejects.
+            emotionAutoPushQueue = task.then(
+                () => undefined,
+                () => undefined
+            );
+
+            emotionAutoPushPromises.set(
+                contextKey,
+                task
+            );
+
+            try {
+                return await task;
+            } finally {
+                // An older request must not delete a newer entry.
+                if (
+                    emotionAutoPushPromises.get(contextKey) === task
+                ) {
+                    emotionAutoPushPromises.delete(contextKey);
+                }
+            }
+
+        } catch (error) {
+            console.warn(
+                '[EmotioN Push] Auto-subscribe context failed:',
+                error
+            );
+
+            return false;
         }
     }
 
-    window.emotionAutoSubscribePush = emotionAutoSubscribePush;
-
+    window.emotionAutoSubscribePush =
+        emotionAutoSubscribePush;
 
     // ============================================================
     // AUTO SUBSCRIBE AFTER LOGIN / SESSION RESTORE
@@ -3638,3 +3687,4 @@ let notiTabInitialized = false;
 
     installEmotionPushAutoSubscription();
 })();
+
