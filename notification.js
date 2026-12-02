@@ -1073,93 +1073,74 @@ let notiTabInitialized = false;
             return permission;
         }
 
-        async function showBrowserNotification(notification) {
-            try {
-                if (
-                    typeof Notification === 'undefined' ||
-                    Notification.permission !== 'granted'
-                ) {
-                    return;
-                }
-
-                if (!notification || typeof notification !== 'object') {
-                    return;
-                }
-
-                const title = getNotificationTitle(notification);
-                const body = safeText(notification.message);
-
-                const EMOTION_LOGO_URL =
-                    'https://i.ibb.co/hkJzg6r/Gallery-1791712750655.jpg';
-
-                const options = {
-                    body,
-                    icon: EMOTION_LOGO_URL,
-                    badge: EMOTION_LOGO_URL,
-                    tag: `emotion-noti-${
-                        safeText(notification.id) || Date.now()
-                    }`,
-                    renotify: true,
-                    requireInteraction: false,
-                    silent: false,
-                    data: {
-                        notificationId: safeText(notification.id),
-                        userId: safeText(notification.user_id),
-                        createdAt: safeText(notification.created_at)
-                    }
-                };
-
-                let nativeNotification = null;
-
-                try {
-                    nativeNotification = new Notification(
-                        title,
-                        options
-                    );
-                } catch (error) {
-                    // Unsupported browser/PWA context.
-                    // In-app toast remains available.
-                    console.info(
-                        '[NOTI] Native notification unavailable:',
-                        error?.message || error
-                    );
-                    return;
-                }
-
-                nativeNotification.onclick = function () {
-                    try {
-                        window.focus();
-                    } catch (_) {}
-
-                    try {
-                        if (typeof window.showTab === 'function') {
-                            void window.showTab('notiTab');
-                        }
-                    } catch (error) {
-                        console.warn(
-                            '[NOTI] Notification click handling failed:',
-                            error
-                        );
-                    }
-
-                    try {
-                        nativeNotification.close();
-                    } catch (_) {}
-                };
-
-                setTimeout(() => {
-                    try {
-                        nativeNotification.close();
-                    } catch (_) {}
-                }, 8000);
-
-            } catch (error) {
-                console.warn(
-                    '[NOTI] Browser notification error:',
-                    error
-                );
-            }
+        
+async function showBrowserNotification(notification) {
+    try {
+        if (
+            typeof Notification === 'undefined' ||
+            Notification.permission !== 'granted'
+        ) {
+            return;
         }
+
+        if (
+            !notification ||
+            typeof notification !== 'object' ||
+            !isValidUUID(notification.id)
+        ) {
+            return;
+        }
+
+        const registration =
+            await registerEmotionServiceWorker();
+
+        if (
+            !registration ||
+            !registration.active ||
+            typeof registration.showNotification !== 'function'
+        ) {
+            console.warn(
+                '[NOTI] Active Service Worker unavailable.'
+            );
+            return;
+        }
+
+        const notificationId = String(notification.id);
+        const title = getNotificationTitle(notification);
+        const body = safeText(notification.message);
+
+        const EMOTION_LOGO_URL =
+            'https://i.ibb.co/hkJzg6r/Gallery-1791712750655.jpg';
+
+        await registration.showNotification(title, {
+            body,
+            icon: EMOTION_LOGO_URL,
+            badge: EMOTION_LOGO_URL,
+
+            // Must match the tag used by sw.js.
+            tag: `emotion-noti-${notificationId}`,
+
+            // Same notification ID must not alert twice.
+            renotify: false,
+
+            requireInteraction: false,
+            silent: false,
+
+            data: {
+                notificationId,
+                userId: safeText(notification.user_id),
+                createdAt: safeText(notification.created_at),
+                url: '/user.html?tab=notiTab'
+            }
+        });
+
+    } catch (error) {
+        console.warn(
+            '[NOTI] Service Worker notification failed:',
+            error?.message || error
+        );
+    }
+}
 
         // ========================================================
         // TIME FORMAT
