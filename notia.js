@@ -1091,8 +1091,16 @@ async function showBrowserNotification(notification) {
             return;
         }
 
-        const registration =
+        const registered =
             await registerEmotionServiceWorker();
+
+        if (!registered) {
+            return;
+        }
+
+        // Wait for an active Service Worker.
+        const registration =
+            await navigator.serviceWorker.ready;
 
         if (
             !registration ||
@@ -1117,10 +1125,7 @@ async function showBrowserNotification(notification) {
             icon: EMOTION_LOGO_URL,
             badge: EMOTION_LOGO_URL,
 
-            // Must match the tag used by sw.js.
             tag: `emotion-noti-${notificationId}`,
-
-            // Same notification ID must not alert twice.
             renotify: false,
 
             requireInteraction: false,
@@ -1142,7 +1147,8 @@ async function showBrowserNotification(notification) {
     }
 }
 
-        // ========================================================
+        
+// ========================================================
         // TIME FORMAT
         // ========================================================
 
