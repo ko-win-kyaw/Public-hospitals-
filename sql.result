@@ -1,0 +1,348 @@
+
+
+
+
+function_name	arguments	function_sql
+
+claim_active_device	p_device_id text	CREATE OR REPLACE FUNCTION public.claim_active_device(p_device_id text)<br> RETURNS boolean<br> LANGUAGE plpgsql<br> SECURITY DEFINER<br> SET search_path TO 'pg_catalog', 'public', 'auth', 'pg_temp'<br>AS $function$<br>DECLARE<br>    v_user_id uuid;<br>    v_bound_user_id uuid;<br>    v_is_banned boolean;<br>BEGIN<br>    v_user_id := auth.uid();<br><br>    IF v_user_id IS NULL THEN<br>        RAISE EXCEPTION 'Authentication required.';<br>    END IF;<br><br>    IF p_device_id IS NULL<br>       OR p_device_id !~ '^dev_[A-Za-z0-9-]{8,100}$'<br>    THEN<br>        RAISE EXCEPTION 'Invalid device ID.';<br>    END IF;<br><br>    -- Serialize device claims for this account.<br>    PERFORM 1<br>    FROM auth.users<br>    WHERE id = v_user_id<br>    FOR UPDATE;<br><br>    IF NOT FOUND THEN<br>        RAISE EXCEPTION 'Account not found.';<br>    END IF;<br><br>    -- Register only if this device ID does not already exist.<br>    INSERT INTO public.devices (device_id, user_id)<br>    VALUES (p_device_id, v_user_id)<br>    ON CONFLICT (device_id) DO NOTHING;<br><br>    -- Verify permanent ownership and ban status.<br>    SELECT user_id, is_banned<br>    INTO v_bound_user_id, v_is_banned<br>    FROM public.devices<br>    WHERE device_id = p_device_id<br>    FOR UPDATE;<br><br>    IF NOT FOUND THEN<br>        RAISE EXCEPTION 'Device binding could not be verified.';<br>    END IF;<br><br>    IF v_bound_user_id IS DISTINCT FROM v_user_id THEN<br>        RAISE EXCEPTION 'This device belongs to another account.';<br>    END IF;<br><br>    IF COALESCE(v_is_banned, false) THEN<br>        RAISE EXCEPTION 'This device is banned.';<br>    END IF;<br><br>    -- Deactivate every other device belonging to this account.<br>    UPDATE public.devices<br>    SET is_active = false<br>    WHERE user_id = v_user_id<br>      AND device_id <> p_device_id<br>      AND is_active IS TRUE;<br><br>    -- Activate only the device that just claimed successfully.<br>    UPDATE public.devices<br>    SET is_active = true<br>    WHERE user_id = v_user_id<br>      AND device_id = p_device_id;<br><br>    RETURN TRUE;<br>END;<br>$function$<br>
+deactivate_current_device	p_device_id text	CREATE OR REPLACE FUNCTION public.deactivate_current_device(p_device_id text)<br> RETURNS boolean<br> LANGUAGE plpgsql<br> SECURITY DEFINER<br> SET search_path TO 'pg_catalog', 'public', 'auth', 'pg_temp'<br>AS $function$<br>DECLARE<br>    v_user_id uuid;<br>BEGIN<br>    v_user_id := auth.uid();<br><br>    IF v_user_id IS NULL THEN<br>        RAISE EXCEPTION 'Authentication required.';<br>    END IF;<br><br>    IF p_device_id IS NULL<br>       OR p_device_id !~ '^dev_[A-Za-z0-9-]{8,100}$'<br>    THEN<br>        RAISE EXCEPTION 'Invalid device ID.';<br>    END IF;<br><br>    PERFORM 1<br>    FROM auth.users<br>    WHERE id = v_user_id<br>    FOR UPDATE;<br><br>    IF NOT FOUND THEN<br>        RAISE EXCEPTION 'Account not found.';<br>    END IF;<br><br>    UPDATE public.devices<br>    SET is_active = false<br>    WHERE user_id = v_user_id<br>      AND device_id = p_device_id<br>      AND is_active IS TRUE;<br><br>    RETURN TRUE;<br>END;<br>$function$<br>
+get_public_profile	p_user_id uuid	CREATE OR REPLACE FUNCTION public.get_public_profile(p_user_id uuid)<br> RETURNS TABLE(id uuid, display_name text, username text, avatar_url text, profile_url text, is_crown boolean, is_gold boolean, has_badge boolean, followers_count integer, following_count integer, tier text, badge_started_at timestamp with time zone, badge_expires_at timestamp with time zone, is_admin boolean, is_senior_admin boolean, role text)<br> LANGUAGE sql<br> SECURITY DEFINER<br> SET search_path TO 'public'<br>AS $function$<br>    SELECT<br>        p.id,<br>        p.display_name,<br>        p.username,<br>        p.avatar_url,<br>        p.profile_url,<br>        p.is_crown,<br>        p.is_gold,<br>        p.has_badge,<br>        p.followers_count,<br>        p.following_count,<br>        p.tier,<br>        p.badge_started_at,<br>        p.badge_expires_at,<br>        -- ✅ Admin fields: ကိုယ့် profile ကိုယ်ကြည့်မှ ပြန်ပေး<br>        -- တခြားသူ profile ကြည့်ရင် false/NULL ပြန်ပေး (leak မဖြစ်)<br>        CASE WHEN p.id = auth.uid() THEN p.is_admin ELSE false END,<br>        CASE WHEN p.id = auth.uid() THEN p.is_senior_admin ELSE false END,<br>        CASE WHEN p.id = auth.uid() THEN p.role ELSE NULL END<br>    FROM public.profiles p<br>    WHERE p.id = p_user_id<br>    LIMIT 1;<br>$function$<br>
+is_current_device_active	p_device_id text	CREATE OR REPLACE FUNCTION public.is_current_device_active(p_device_id text)<br> RETURNS boolean<br> LANGUAGE sql<br> SECURITY DEFINER<br> SET search_path TO 'pg_catalog', 'public', 'auth', 'pg_temp'<br>AS $function$<br>    SELECT EXISTS (<br>        SELECT 1<br>        FROM public.devices AS d<br>        WHERE d.user_id = auth.uid()<br>          AND d.device_id = p_device_id<br>          AND d.is_active IS TRUE<br>          AND COALESCE(d.is_banned, false) = false<br>    );<br>$function$<br>
+is_device_id_available	p_device_id text	CREATE OR REPLACE FUNCTION public.is_device_id_available(p_device_id text)<br> RETURNS boolean<br> LANGUAGE sql<br> STABLE SECURITY DEFINER<br> SET search_path TO 'public', 'pg_temp'<br>AS $function$<br>    SELECT<br>        CASE<br>            WHEN p_device_id IS NULL<br>              OR p_device_id !~ '^dev_[A-Za-z0-9-]{8,100}$'<br>            THEN FALSE<br>            ELSE NOT EXISTS (<br>                SELECT 1<br>                FROM public.devices<br>                WHERE device_id = p_device_id<br>            )<br>        END;<br>$function$<br>
+prepare_signup_identity	p_display_name text	CREATE OR REPLACE FUNCTION public.prepare_signup_identity(p_display_name text)<br> RETURNS TABLE(display_name text, login_email text)<br> LANGUAGE plpgsql<br> SECURITY DEFINER<br> SET search_path TO 'public', 'pg_temp'<br>AS $function$<br>DECLARE<br>    v_display_name TEXT;<br>    v_local TEXT;<br>BEGIN<br>    IF p_display_name IS NULL<br>       OR TRIM(p_display_name) = '' THEN<br>        RAISE EXCEPTION 'Display Name is required';<br>    END IF;<br><br>    -- Existing canonical unique-name system.<br>    v_display_name :=<br>        public.generate_unique_display_name(<br>            TRIM(p_display_name)<br>        );<br><br>    v_local :=<br>        public.generate_login_local(v_display_name);<br><br>    RETURN QUERY<br>    SELECT<br>        v_display_name,<br>        v_local || '@winkyaw.com';<br>END;<br>$function$<br>
+  
+
+
+
+function_name	arguments	function_sql
+
+generate_login_local	p_display_name text	CREATE OR REPLACE FUNCTION public.generate_login_local(p_display_name text)<br> RETURNS text<br> LANGUAGE plpgsql<br> IMMUTABLE<br>AS $function$<br>DECLARE<br>    v TEXT;<br>BEGIN<br>    v := COALESCE(TRIM(p_display_name), '');<br><br>    -- Common Burmese syllable patterns first.<br>    -- This keeps examples such as ကိုကို -> koko stable.<br>    v := replace(v, 'ကို', 'ko');<br>    v := replace(v, 'မို', 'mo');<br>    v := replace(v, 'မောင်', 'maung');<br>    v := replace(v, 'မင်း', 'min');<br>    v := replace(v, 'ထွန်း', 'htun');<br>    v := replace(v, 'ဝင်း', 'win');<br>    v := replace(v, 'ကျော်', 'kyaw');<br>    v := replace(v, 'လင်း', 'lin');<br>    v := replace(v, 'ဇော်', 'zaw');<br>    v := replace(v, 'အောင်', 'aung');<br>    v := replace(v, 'ခိုင်', 'khine');<br>    v := replace(v, 'သန်း', 'than');<br>    v := replace(v, 'စိုး', 'soe');<br>    v := replace(v, 'ဖြိုး', 'phyo');<br>    v := replace(v, 'သူ', 'thu');<br>    v := replace(v, 'သူရ', 'thura');<br>    v := replace(v, 'ရဲ', 'ye');<br>    v := replace(v, 'ရွှေ', 'shwe');<br><br>    -- Common remaining consonants.<br>    v := replace(v, 'က', 'k');<br>    v := replace(v, 'ခ', 'kh');<br>    v := replace(v, 'ဂ', 'g');<br>    v := replace(v, 'င', 'ng');<br><br>    v := replace(v, 'စ', 's');<br>    v := replace(v, 'ဆ', 'hs');<br>    v := replace(v, 'ဇ', 'z');<br>    v := replace(v, 'ည', 'ny');<br><br>    v := replace(v, 'တ', 't');<br>    v := replace(v, 'ထ', 'ht');<br>    v := replace(v, 'ဒ', 'd');<br>    v := replace(v, 'ဓ', 'dh');<br>    v := replace(v, 'န', 'n');<br><br>    v := replace(v, 'ပ', 'p');<br>    v := replace(v, 'ဖ', 'ph');<br>    v := replace(v, 'ဗ', 'b');<br>    v := replace(v, 'ဘ', 'bh');<br>    v := replace(v, 'မ', 'm');<br><br>    v := replace(v, 'ယ', 'y');<br>    v := replace(v, 'ရ', 'r');<br>    v := replace(v, 'လ', 'l');<br>    v := replace(v, 'ဝ', 'w');<br>    v := replace(v, 'သ', 'th');<br>    v := replace(v, 'ဟ', 'h');<br>    v := replace(v, 'အ', 'a');<br><br>    -- Myanmar digits -> ASCII digits<br>    v := replace(v, '၀', '0');<br>    v := replace(v, '၁', '1');<br>    v := replace(v, '၂', '2');<br>    v := replace(v, '၃', '3');<br>    v := replace(v, '၄', '4');<br>    v := replace(v, '၅', '5');<br>    v := replace(v, '၆', '6');<br>    v := replace(v, '၇', '7');<br>    v := replace(v, '၈', '8');<br>    v := replace(v, '၉', '9');<br><br>    -- Vowels / marks<br>    v := replace(v, 'ာ', 'a');<br>    v := replace(v, 'ါ', 'a');<br>    v := replace(v, 'ိ', 'i');<br>    v := replace(v, 'ီ', 'i');<br>    v := replace(v, 'ု', 'u');<br>    v := replace(v, 'ူ', 'u');<br>    v := replace(v, 'ေ', 'e');<br>    v := replace(v, 'ဲ', 'e');<br>    v := replace(v, 'ံ', 'n');<br><br>    -- Medials / tone marks<br>    v := replace(v, 'ျ', 'y');<br>    v := replace(v, 'ြ', 'w');<br>    v := replace(v, 'ွ', 'w');<br>    v := replace(v, 'ှ', 'h');<br><br>    v := replace(v, '့', '');<br>    v := replace(v, 'း', '');<br>    v := replace(v, '်', '');<br>    v := replace(v, '္', '');<br><br>    -- Spaces/punctuation are removed from technical login ID.<br>    v := lower(v);<br>    v := regexp_replace(v, '[^a-z0-9]', '', 'g');<br><br>    IF v = '' THEN<br>        v := 'emotionuser';<br>    END IF;<br><br>    RETURN v;<br>END;<br>$function$<br>
+generate_unique_display_name	p_base_name text	CREATE OR REPLACE FUNCTION public.generate_unique_display_name(p_base_name text)<br> RETURNS text<br> LANGUAGE plpgsql<br> SECURITY DEFINER<br> SET search_path TO 'public', 'pg_temp'<br>AS $function$<br>DECLARE<br>    v_clean_base text;<br>    v_normalized_base text;<br>    v_max_num integer := 0;<br>    v_has_exact boolean := false;<br>BEGIN<br>    v_clean_base := COALESCE(NULLIF(trim(p_base_name), ''), 'User');<br>    v_normalized_base := regexp_replace(v_clean_base, '[\u200B-\u200D\uFEFF]', '', 'g');<br><br>    -- မူလနာမည် ရှိမရှိ စစ်ပါ<br>    SELECT EXISTS (<br>        SELECT 1 FROM public.profiles <br>        WHERE regexp_replace(trim(display_name), '[\u200B-\u200D\uFEFF]', '', 'g') = v_normalized_base<br>    ) INTO v_has_exact;<br><br>    -- နံပါတ်ပါသော နာမည်များထဲမှ အကြီးဆုံး နံပါတ်ကို Direct SQL ဖြင့် ရှာမည် (Loop မပါ)<br>    SELECT MAX(<br>        CASE <br>            WHEN substring(regexp_replace(trim(display_name), '[\u200B-\u200D\uFEFF]', '', 'g') from length(v_normalized_base) + 1) ~ '^[0-9 ]+$' <br>            THEN trim(substring(regexp_replace(trim(display_name), '[\u200B-\u200D\uFEFF]', '', 'g') from length(v_normalized_base) + 1))::integer<br>            ELSE 0<br>        END<br>    )<br>    INTO v_max_num<br>    FROM public.profiles<br>    WHERE regexp_replace(trim(display_name), '[\u200B-\u200D\uFEFF]', '', 'g') LIKE v_normalized_base || '%';<br><br>    IF NOT v_has_exact AND (v_max_num IS NULL OR v_max_num = 0) THEN<br>        RETURN v_clean_base;<br>    END IF;<br><br>    RETURN v_clean_base || ' ' || (COALESCE(v_max_num, 0) + 1)::text;<br>END;<br>$function$<br>
+
+
+indexname	indexdef
+
+devices_device_id_key	CREATE UNIQUE INDEX devices_device_id_key ON public.devices USING btree (device_id)
+devices_one_active_per_user_idx	CREATE UNIQUE INDEX devices_one_active_per_user_idx ON public.devices USING btree (user_id) WHERE (is_active IS TRUE)
+devices_pkey	CREATE UNIQUE INDEX devices_pkey ON public.devices USING btree (id)
+
+
+routine_name	grantee	privilege_type
+
+claim_active_device	authenticated	EXECUTE
+claim_active_device	postgres	EXECUTE
+claim_active_device	service_role	EXECUTE
+deactivate_current_device	authenticated	EXECUTE
+deactivate_current_device	postgres	EXECUTE
+deactivate_current_device	service_role	EXECUTE
+get_public_profile	PUBLIC	EXECUTE
+get_public_profile	anon	EXECUTE
+get_public_profile	authenticated	EXECUTE
+get_public_profile	postgres	EXECUTE
+get_public_profile	service_role	EXECUTE
+is_current_device_active	authenticated	EXECUTE
+is_current_device_active	postgres	EXECUTE
+is_current_device_active	service_role	EXECUTE
+is_device_id_available	anon	EXECUTE
+is_device_id_available	authenticated	EXECUTE
+is_device_id_available	postgres	EXECUTE
+is_device_id_available	service_role	EXECUTE
+prepare_signup_identity	anon	EXECUTE
+prepare_signup_identity	authenticated	EXECUTE
+prepare_signup_identity	postgres	EXECUTE
+prepare_signup_identity	service_role	EXECUTE
+
+
+routine_name	grantee	privilege_type
+
+generate_login_local	PUBLIC	EXECUTE
+generate_login_local	anon	EXECUTE
+generate_login_local	authenticated	EXECUTE
+generate_login_local	postgres	EXECUTE
+generate_login_local	service_role	EXECUTE
+generate_unique_display_name	PUBLIC	EXECUTE
+generate_unique_display_name	anon	EXECUTE
+generate_unique_display_name	authenticated	EXECUTE
+generate_unique_display_name	postgres	EXECUTE
+generate_unique_display_name	service_role	EXECUTE
+get_public_profile	PUBLIC	EXECUTE
+get_public_profile	anon	EXECUTE
+get_public_profile	authenticated	EXECUTE
+get_public_profile	postgres	EXECUTE
+get_public_profile	service_role	EXECUTE
+prepare_signup_identity	anon	EXECUTE
+prepare_signup_identity	authenticated	EXECUTE
+prepare_signup_identity	postgres	EXECUTE
+prepare_signup_identity	service_role	EXECUTE
+
+
+table_name	constraint_name	constraint_type	definition
+
+devices	devices_user_id_fkey	FOREIGN KEY	FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+devices	devices_pkey	PRIMARY KEY	PRIMARY KEY (id)
+devices	devices_device_id_key	UNIQUE	UNIQUE (device_id)
+profiles	profiles_id_fkey	FOREIGN KEY	FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE
+profiles	profiles_pkey	PRIMARY KEY	PRIMARY KEY (id)
+
+
+schemaname	tablename	policyname	permissive	roles	cmd	using_expression	check_expression
+
+public	devices	Users can read their own devices	PERMISSIVE	{authenticated}	SELECT	(user_id = ( SELECT auth.uid() AS uid))	null
+public	profiles	Public profiles safe read	PERMISSIVE	{anon,authenticated}	SELECT	true	null
+public	profiles	Users can update own profile images	PERMISSIVE	{authenticated}	UPDATE	(auth.uid() = id)	(auth.uid() = id)
+
+
+table_name	column_name	grantee	privilege_type
+
+devices	ban_reason	authenticated	SELECT
+devices	created_at	authenticated	SELECT
+devices	device_id	authenticated	SELECT
+devices	id	authenticated	SELECT
+devices	is_active	authenticated	SELECT
+devices	is_banned	authenticated	SELECT
+devices	user_id	authenticated	SELECT
+profiles	avatar_url	anon	SELECT
+profiles	avatar_url	authenticated	SELECT
+profiles	avatar_url	authenticated	UPDATE
+profiles	badge_expires_at	anon	SELECT
+profiles	badge_expires_at	authenticated	SELECT
+profiles	badge_started_at	anon	SELECT
+profiles	badge_started_at	authenticated	SELECT
+profiles	display_name	anon	SELECT
+profiles	display_name	authenticated	SELECT
+profiles	followers_count	anon	SELECT
+profiles	followers_count	authenticated	SELECT
+profiles	following_count	anon	SELECT
+profiles	following_count	authenticated	SELECT
+profiles	has_badge	anon	SELECT
+profiles	has_badge	authenticated	SELECT
+profiles	id	anon	SELECT
+profiles	id	authenticated	SELECT
+profiles	is_crown	anon	SELECT
+profiles	is_crown	authenticated	SELECT
+profiles	is_gold	anon	SELECT
+profiles	is_gold	authenticated	SELECT
+profiles	profile_url	anon	SELECT
+profiles	profile_url	authenticated	SELECT
+profiles	profile_url	authenticated	UPDATE
+profiles	tier	anon	SELECT
+profiles	tier	authenticated	SELECT
+profiles	updated_at	authenticated	UPDATE
+profiles	updated_at	authenticated	SELECT
+profiles	username	anon	SELECT
+profiles	username	authenticated	SELECT
+
+
+table_name	trigger_name	trigger_definition	function_name	trigger_function_sql
+
+devices	enforce_single_account_per_device	CREATE TRIGGER enforce_single_account_per_device BEFORE INSERT ON public.devices FOR EACH ROW EXECUTE FUNCTION handle_device_binding()	handle_device_binding	CREATE OR REPLACE FUNCTION public.handle_device_binding()<br> RETURNS trigger<br> LANGUAGE plpgsql<br>AS $function$<br>DECLARE<br>    existing_user_id UUID;<br>BEGIN<br>    -- အခြား User တစ်ယောက်က ဤ Device ID ကို သုံးပြီးသား ရှိမရှိ စစ်ဆေးခြင်း<br>    SELECT user_id INTO existing_user_id<br>    FROM public.devices<br>    WHERE device_id = NEW.device_id<br>      AND user_id != NEW.user_id<br>    LIMIT 1;<br><br>    -- သုံးပြီးသား ဖြစ်နေပါက အကောင့်အသစ် ဖွင့်ခွင့်/ဝင်ခွင့် မပေးဘဲ Error ပြပိတ်ခြင်း<br>    IF existing_user_id IS NOT NULL THEN<br>        RAISE EXCEPTION 'This device is already bound to another account.';<br>    END IF;<br><br>    RETURN NEW;<br>END;<br>$function$<br>
+profiles	trg_auto_follow_limit	CREATE TRIGGER trg_auto_follow_limit AFTER INSERT ON public.profiles FOR EACH ROW EXECUTE FUNCTION handle_real_auto_follow()	handle_real_auto_follow	CREATE OR REPLACE FUNCTION public.handle_real_auto_follow()<br> RETURNS trigger<br> LANGUAGE plpgsql<br> SECURITY DEFINER<br> SET search_path TO 'public', 'pg_temp'<br>AS $function$<br>BEGIN<br><br>    /*<br>     * Profile row is already created.<br>     * Auto-follow engine determines:<br>     *<br>     * Normal  -> 1,000<br>     * Crown   -> 4,000<br>     */<br>    PERFORM public.user_auto_assign_followers(NEW.id);<br><br>    RETURN NEW;<br>END;<br>$function$<br>
+profiles	trg_crown_auto_follow	CREATE TRIGGER trg_crown_auto_follow AFTER UPDATE OF is_crown ON public.profiles FOR EACH ROW WHEN ((old.is_crown IS DISTINCT FROM new.is_crown)) EXECUTE FUNCTION handle_crown_auto_follow()	handle_crown_auto_follow	CREATE OR REPLACE FUNCTION public.handle_crown_auto_follow()<br> RETURNS trigger<br> LANGUAGE plpgsql<br> SECURITY DEFINER<br> SET search_path TO 'public', 'pg_temp'<br>AS $function$<br>BEGIN<br><br>    /*<br>     * Only react to the first transition:<br>     *<br>     * false -> true<br>     *<br>     * Crown is lifetime.<br>     */<br>    IF COALESCE(OLD.is_crown, false) = false<br>       AND COALESCE(NEW.is_crown, false) = true<br>    THEN<br>        PERFORM public.user_auto_assign_followers(<br>            NEW.id,<br>            4000<br>        );<br>    END IF;<br><br>    RETURN NEW;<br>END;<br>$function$<br>
+profiles	trg_crown_lifetime	CREATE TRIGGER trg_crown_lifetime BEFORE UPDATE OF is_crown ON public.profiles FOR EACH ROW WHEN ((old.is_crown IS DISTINCT FROM new.is_crown)) EXECUTE FUNCTION prevent_crown_revocation()	prevent_crown_revocation	CREATE OR REPLACE FUNCTION public.prevent_crown_revocation()<br> RETURNS trigger<br> LANGUAGE plpgsql<br>AS $function$<br>BEGIN<br><br>    IF COALESCE(OLD.is_crown, false) = true<br>       AND COALESCE(NEW.is_crown, false) = false<br>    THEN<br>        RAISE EXCEPTION<br>            'Crown badge is lifetime and cannot be revoked';<br>    END IF;<br><br>    RETURN NEW;<br>END;<br>$function$<br>
+profiles	trg_sync_page_active_from_badge	CREATE TRIGGER trg_sync_page_active_from_badge AFTER UPDATE OF is_crown, is_gold, has_badge, badge_expires_at ON public.profiles FOR EACH ROW EXECUTE FUNCTION sync_page_active_from_badge()	sync_page_active_from_badge	CREATE OR REPLACE FUNCTION public.sync_page_active_from_badge()<br> RETURNS trigger<br> LANGUAGE plpgsql<br> SECURITY DEFINER<br> SET search_path TO 'public'<br>AS $function$<br>BEGIN<br><br>    UPDATE public.pages<br>    SET<br>        is_active = (<br>            (<br>                COALESCE(NEW.is_crown, false)<br>                OR COALESCE(NEW.is_gold, false)<br>                OR COALESCE(NEW.has_badge, false)<br>            )<br>            AND (<br>                NEW.badge_expires_at IS NULL<br>                OR NEW.badge_expires_at > now()<br>            )<br>        ),<br>        updated_at = now()<br>    WHERE owner_id = NEW.id;<br><br>    RETURN NEW;<br><br>END;<br>$function$<br>
+profiles	trg_sync_profile_image_references	CREATE TRIGGER trg_sync_profile_image_references BEFORE INSERT OR DELETE OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION sync_post_image_references()	sync_post_image_references	CREATE OR REPLACE FUNCTION public.sync_post_image_references()<br> RETURNS trigger<br> LANGUAGE plpgsql<br> SECURITY DEFINER<br> SET search_path TO ''<br>AS $function$<br>DECLARE<br>    v_source_table text;<br>    v_new jsonb;<br>    v_old jsonb;<br>    v_source_id uuid;<br>    v_post_type text;<br>    v_new_urls text[] := ARRAY[]::text[];<br>    v_url text;<br>    v_ref record;<br>BEGIN<br>    v_source_table :=<br>        CASE<br>            WHEN TG_TABLE_NAME IN (<br>                'posts',<br>                'posts_feed',<br>                'posts_profile',<br>                'posts_page'<br>            ) THEN 'posts'<br>            ELSE TG_TABLE_NAME<br>        END;<br><br>    IF TG_OP <> 'DELETE' THEN<br>        v_new := to_jsonb(NEW);<br>    END IF;<br><br>    IF TG_OP <> 'INSERT' THEN<br>        v_old := to_jsonb(OLD);<br>    END IF;<br><br>    IF TG_OP = 'DELETE' THEN<br>        v_source_id := (v_old->>'id')::uuid;<br>        v_post_type := v_old->>'post_type';<br>    ELSE<br>        v_source_id := (v_new->>'id')::uuid;<br>        v_post_type := v_new->>'post_type';<br>    END IF;<br><br>    -- Collect new URLs and lock them in deterministic order.<br>    IF TG_OP <> 'DELETE' THEN<br>        SELECT COALESCE(<br>            array_agg(DISTINCT r.image_url ORDER BY r.image_url),<br>            ARRAY[]::text[]<br>        )<br>        INTO v_new_urls<br>        FROM public.extract_emotion_image_references(<br>            v_source_table,<br>            v_new<br>        ) r;<br><br>        PERFORM public.lock_post_image_urls(v_new_urls);<br><br>        -- A URL is allowed only if it remains in the<br>        -- exact same source column as before.<br>        FOR v_ref IN<br>            SELECT r.source_column, r.image_url<br>            FROM public.extract_emotion_image_references(<br>                v_source_table,<br>                v_new<br>            ) r<br>        LOOP<br>            IF TG_OP = 'INSERT'<br>               OR NOT EXISTS (<br>                   SELECT 1<br>                   FROM public.extract_emotion_image_references(<br>                       v_source_table,<br>                       v_old<br>                   ) old_ref<br>                   WHERE old_ref.source_column = v_ref.source_column<br>                     AND old_ref.image_url = v_ref.image_url<br>               )<br>            THEN<br>                IF EXISTS (<br>                    SELECT 1<br>                    FROM public.post_image_cleanup_queue q<br>                    WHERE q.image_url = v_ref.image_url<br>                )<br>                THEN<br>                    RAISE EXCEPTION<br>                        'IMAGE_URL_RETIRED: This image URL cannot be reused.';<br>                END IF;<br>            END IF;<br>        END LOOP;<br>    END IF;<br><br>    -- Remove only references that no longer exist.<br>    DELETE FROM public.post_image_references r<br>    WHERE r.source_table = v_source_table<br>      AND r.source_id = v_source_id<br>      AND (<br>          (v_source_table = 'posts'<br>              AND r.source_post_type = v_post_type)<br>          OR<br>          (v_source_table <> 'posts'<br>              AND r.source_post_type IS NULL)<br>      )<br>      AND (<br>          TG_OP = 'DELETE'<br>          OR NOT EXISTS (<br>              SELECT 1<br>              FROM public.extract_emotion_image_references(<br>                  v_source_table,<br>                  v_new<br>              ) new_ref<br>              WHERE new_ref.source_column = r.source_column<br>                AND new_ref.image_url = r.image_url<br>          )<br>      );<br><br>    -- Insert only missing references.<br>    IF TG_OP <> 'DELETE' THEN<br>        INSERT INTO public.post_image_references (<br>            image_url,<br>            source_table,<br>            source_id,<br>            source_post_type,<br>            source_column<br>        )<br>        SELECT<br>            r.image_url,<br>            v_source_table,<br>            v_source_id,<br>            CASE<br>                WHEN v_source_table = 'posts'<br>                THEN v_post_type<br>                ELSE NULL<br>            END,<br>            r.source_column<br>        FROM public.extract_emotion_image_references(<br>            v_source_table,<br>            v_new<br>        ) r<br>        ON CONFLICT DO NOTHING;<br>    END IF;<br><br>    IF TG_OP = 'DELETE' THEN<br>        RETURN OLD;<br>    END IF;<br><br>    RETURN NEW;<br>END;<br>$function$<br>
+profiles	update_profiles_updated_at	CREATE TRIGGER update_profiles_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()	update_updated_at_column	CREATE OR REPLACE FUNCTION public.update_updated_at_column()<br> RETURNS trigger<br> LANGUAGE plpgsql<br>AS $function$<br>BEGIN<br>   NEW.updated_at = now();<br>   RETURN NEW;<br>END;<br>$function$<br>
+profiles	validate_gold_badge_trigger	CREATE TRIGGER validate_gold_badge_trigger BEFORE INSERT OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION handle_profile_badge_sync()	handle_profile_badge_sync	CREATE OR REPLACE FUNCTION public.handle_profile_badge_sync()<br> RETURNS trigger<br> LANGUAGE plpgsql<br> SECURITY DEFINER<br>AS $function$<br>DECLARE<br>    target_user_id UUID;<br>BEGIN<br>    -- id သို့မဟုတ် user_id မည်သည့် Column မှမဆို User ID ကို ဘေးကင်းစွာ ဆွဲယူမည်<br>    IF (to_jsonb(NEW) ? 'user_id') AND (to_jsonb(NEW)->>'user_id') IS NOT NULL THEN<br>        target_user_id := (to_jsonb(NEW)->>'user_id')::uuid;<br>    ELSE<br>        target_user_id := NEW.id;<br>    END IF;<br><br>    -- Auth Metadata ထို့သို့ Sync လုပ်ခြင်း<br>    IF target_user_id IS NOT NULL THEN<br>        UPDATE auth.users<br>        SET raw_user_meta_data = <br>          COALESCE(raw_user_meta_data, '{}'::jsonb) || <br>          jsonb_build_object(<br>            'has_badge', COALESCE((to_jsonb(NEW)->>'has_badge')::boolean, false),<br>            'is_vip', COALESCE((to_jsonb(NEW)->>'is_vip')::boolean, false),<br>            'badge', (to_jsonb(NEW)->>'badge')<br>          )<br>        WHERE id = target_user_id;<br>    END IF;<br>    <br>    RETURN NEW;<br>END;<br>$function$<br>
+
+
+table_name	rls_enabled	rls_forced
+
+devices	true	false
+profiles	true	false
+
+table_name	column_name	grantee	privilege_type	is_grantable
+
+devices	ban_reason	postgres	INSERT	YES
+devices	created_at	postgres	INSERT	YES
+devices	device_id	postgres	INSERT	YES
+devices	id	postgres	INSERT	YES
+devices	is_active	postgres	INSERT	YES
+devices	is_banned	postgres	INSERT	YES
+devices	user_id	postgres	INSERT	YES
+devices	ban_reason	postgres	UPDATE	YES
+devices	created_at	postgres	UPDATE	YES
+devices	device_id	postgres	UPDATE	YES
+devices	id	postgres	UPDATE	YES
+devices	is_active	postgres	UPDATE	YES
+devices	is_banned	postgres	UPDATE	YES
+devices	user_id	postgres	UPDATE	YES
+devices	ban_reason	service_role	INSERT	NO
+devices	created_at	service_role	INSERT	NO
+devices	device_id	service_role	INSERT	NO
+devices	id	service_role	INSERT	NO
+devices	is_active	service_role	INSERT	NO
+devices	is_banned	service_role	INSERT	NO
+devices	user_id	service_role	INSERT	NO
+devices	ban_reason	service_role	UPDATE	NO
+devices	created_at	service_role	UPDATE	NO
+devices	device_id	service_role	UPDATE	NO
+devices	id	service_role	UPDATE	NO
+devices	is_active	service_role	UPDATE	NO
+devices	is_banned	service_role	UPDATE	NO
+devices	user_id	service_role	UPDATE	NO
+profiles	avatar_url	authenticated	UPDATE	NO
+profiles	profile_url	authenticated	UPDATE	NO
+profiles	updated_at	authenticated	UPDATE	NO
+profiles	account_type	postgres	INSERT	YES
+profiles	audio_fingerprint	postgres	INSERT	YES
+profiles	avatar_url	postgres	INSERT	YES
+profiles	badge_expires_at	postgres	INSERT	YES
+profiles	badge_started_at	postgres	INSERT	YES
+profiles	created_at	postgres	INSERT	YES
+profiles	device_bound_at	postgres	INSERT	YES
+profiles	device_info	postgres	INSERT	YES
+profiles	display_name	postgres	INSERT	YES
+profiles	followers_count	postgres	INSERT	YES
+profiles	following_count	postgres	INSERT	YES
+profiles	has_badge	postgres	INSERT	YES
+profiles	id	postgres	INSERT	YES
+profiles	is_admin	postgres	INSERT	YES
+profiles	is_banned	postgres	INSERT	YES
+profiles	is_crown	postgres	INSERT	YES
+profiles	is_gold	postgres	INSERT	YES
+profiles	is_senior_admin	postgres	INSERT	YES
+profiles	last_login_at	postgres	INSERT	YES
+profiles	phone_bound_at	postgres	INSERT	YES
+profiles	phone_hash	postgres	INSERT	YES
+profiles	phone_original	postgres	INSERT	YES
+profiles	profile_url	postgres	INSERT	YES
+profiles	role	postgres	INSERT	YES
+profiles	share_count	postgres	INSERT	YES
+profiles	tier	postgres	INSERT	YES
+profiles	updated_at	postgres	INSERT	YES
+profiles	username	postgres	INSERT	YES
+profiles	account_type	postgres	UPDATE	YES
+profiles	audio_fingerprint	postgres	UPDATE	YES
+profiles	avatar_url	postgres	UPDATE	YES
+profiles	badge_expires_at	postgres	UPDATE	YES
+profiles	badge_started_at	postgres	UPDATE	YES
+profiles	created_at	postgres	UPDATE	YES
+profiles	device_bound_at	postgres	UPDATE	YES
+profiles	device_info	postgres	UPDATE	YES
+profiles	display_name	postgres	UPDATE	YES
+profiles	followers_count	postgres	UPDATE	YES
+profiles	following_count	postgres	UPDATE	YES
+profiles	has_badge	postgres	UPDATE	YES
+profiles	id	postgres	UPDATE	YES
+profiles	is_admin	postgres	UPDATE	YES
+profiles	is_banned	postgres	UPDATE	YES
+profiles	is_crown	postgres	UPDATE	YES
+profiles	is_gold	postgres	UPDATE	YES
+profiles	is_senior_admin	postgres	UPDATE	YES
+profiles	last_login_at	postgres	UPDATE	YES
+profiles	phone_bound_at	postgres	UPDATE	YES
+profiles	phone_hash	postgres	UPDATE	YES
+profiles	phone_original	postgres	UPDATE	YES
+profiles	profile_url	postgres	UPDATE	YES
+profiles	role	postgres	UPDATE	YES
+profiles	share_count	postgres	UPDATE	YES
+profiles	tier	postgres	UPDATE	YES
+profiles	updated_at	postgres	UPDATE	YES
+profiles	username	postgres	UPDATE	YES
+profiles	account_type	service_role	INSERT	NO
+profiles	audio_fingerprint	service_role	INSERT	NO
+profiles	avatar_url	service_role	INSERT	NO
+profiles	badge_expires_at	service_role	INSERT	NO
+profiles	badge_started_at	service_role	INSERT	NO
+profiles	created_at	service_role	INSERT	NO
+profiles	device_bound_at	service_role	INSERT	NO
+profiles	device_info	service_role	INSERT	NO
+profiles	display_name	service_role	INSERT	NO
+profiles	followers_count	service_role	INSERT	NO
+profiles	following_count	service_role	INSERT	NO
+profiles	has_badge	service_role	INSERT	NO
+profiles	id	service_role	INSERT	NO
+profiles	is_admin	service_role	INSERT	NO
+profiles	is_banned	service_role	INSERT	NO
+profiles	is_crown	service_role	INSERT	NO
+profiles	is_gold	service_role	INSERT	NO
+profiles	is_senior_admin	service_role	INSERT	NO
+profiles	last_login_at	service_role	INSERT	NO
+profiles	phone_bound_at	service_role	INSERT	NO
+profiles	phone_hash	service_role	INSERT	NO
+profiles	phone_original	service_role	INSERT	NO
+profiles	profile_url	service_role	INSERT	NO
+profiles	role	service_role	INSERT	NO
+profiles	share_count	service_role	INSERT	NO
+profiles	tier	service_role	INSERT	NO
+profiles	updated_at	service_role	INSERT	NO
+profiles	username	service_role	INSERT	NO
+profiles	account_type	service_role	UPDATE	NO
+profiles	audio_fingerprint	service_role	UPDATE	NO
+profiles	avatar_url	service_role	UPDATE	NO
+profiles	badge_expires_at	service_role	UPDATE	NO
+profiles	badge_started_at	service_role	UPDATE	NO
+profiles	created_at	service_role	UPDATE	NO
+profiles	device_bound_at	service_role	UPDATE	NO
+profiles	device_info	service_role	UPDATE	NO
+profiles	display_name	service_role	UPDATE	NO
+profiles	followers_count	service_role	UPDATE	NO
+profiles	following_count	service_role	UPDATE	NO
+profiles	has_badge	service_role	UPDATE	NO
+profiles	id	service_role	UPDATE	NO
+profiles	is_admin	service_role	UPDATE	NO
+profiles	is_banned	service_role	UPDATE	NO
+profiles	is_crown	service_role	UPDATE	NO
+profiles	is_gold	service_role	UPDATE	NO
+profiles	is_senior_admin	service_role	UPDATE	NO
+profiles	last_login_at	service_role	UPDATE	NO
+profiles	phone_bound_at	service_role	UPDATE	NO
+profiles	phone_hash	service_role	UPDATE	NO
+profiles	phone_original	service_role	UPDATE	NO
+profiles	profile_url	service_role	UPDATE	NO
+profiles	role	service_role	UPDATE	NO
+profiles	share_count	service_role	UPDATE	NO
+profiles	tier	service_role	UPDATE	NO
+profiles	updated_at	service_role	UPDATE	NO
+profiles	username	service_role	UPDATE	NO
+
+
+table_name	grantee	privilege_type	is_grantable
+
+devices	authenticated	SELECT	NO
+devices	postgres	DELETE	YES
+devices	postgres	INSERT	YES
+devices	postgres	REFERENCES	YES
+devices	postgres	SELECT	YES
+devices	postgres	TRIGGER	YES
+devices	postgres	TRUNCATE	YES
+devices	postgres	UPDATE	YES
+devices	service_role	DELETE	NO
+devices	service_role	INSERT	NO
+devices	service_role	REFERENCES	NO
+devices	service_role	SELECT	NO
+devices	service_role	TRIGGER	NO
+devices	service_role	TRUNCATE	NO
+devices	service_role	UPDATE	NO
+profiles	postgres	DELETE	YES
+profiles	postgres	INSERT	YES
+profiles	postgres	REFERENCES	YES
+profiles	postgres	SELECT	YES
+profiles	postgres	TRIGGER	YES
+profiles	postgres	TRUNCATE	YES
+profiles	postgres	UPDATE	YES
+profiles	service_role	DELETE	NO
+profiles	service_role	INSERT	NO
+profiles	service_role	REFERENCES	NO
+profiles	service_role	SELECT	NO
+profiles	service_role	TRIGGER	NO
+profiles	service_role	TRUNCATE	NO
+profiles	service_role	UPDATE	NO
+
+
+| schemaname | tablename | indexname                      | indexdef                                                                                                                                                                  |
+| ---------- | --------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| auth       | users     | confirmation_token_idx         | CREATE UNIQUE INDEX confirmation_token_idx ON auth.users USING btree (confirmation_token) WHERE ((confirmation_token)::text !~ '^[0-9 ]*$'::text)                         |
+| auth       | users     | email_change_token_current_idx | CREATE UNIQUE INDEX email_change_token_current_idx ON auth.users USING btree (email_change_token_current) WHERE ((email_change_token_current)::text !~ '^[0-9 ]*$'::text) |
+| auth       | users     | email_change_token_new_idx     | CREATE UNIQUE INDEX email_change_token_new_idx ON auth.users USING btree (email_change_token_new) WHERE ((email_change_token_new)::text !~ '^[0-9 ]*$'::text)             |
+| auth       | users     | reauthentication_token_idx     | CREATE UNIQUE INDEX reauthentication_token_idx ON auth.users USING btree (reauthentication_token) WHERE ((reauthentication_token)::text !~ '^[0-9 ]*$'::text)             |
+| auth       | users     | recovery_token_idx             | CREATE UNIQUE INDEX recovery_token_idx ON auth.users USING btree (recovery_token) WHERE ((recovery_token)::text !~ '^[0-9 ]*$'::text)                                     |
+| auth       | users     | users_email_partial_key        | CREATE UNIQUE INDEX users_email_partial_key ON auth.users USING btree (email) WHERE (is_sso_user = false)                                                                 |
+| auth       | users     | users_phone_key                | CREATE UNIQUE INDEX users_phone_key ON auth.users USING btree (phone)                                                                                                     |
+| auth       | users     | users_pkey                     | CREATE UNIQUE INDEX users_pkey ON auth.users USING btree (id)                                                                                                             |
+| public     | profiles  | idx_profiles_phone_hash_unique | CREATE UNIQUE INDEX idx_profiles_phone_hash_unique ON public.profiles USING btree (phone_hash) WHERE ((phone_hash IS NOT NULL) AND (phone_hash <> ''::text))              |
+| public     | profiles  | idx_profiles_phone_original    | CREATE UNIQUE INDEX idx_profiles_phone_original ON public.profiles USING btree (phone_original) WHERE ((phone_original IS NOT NULL) AND (phone_original <> ''::text))     |
+| public     | profiles  | idx_profiles_username_lower    | CREATE UNIQUE INDEX idx_profiles_username_lower ON public.profiles USING btree (lower(username)) WHERE (username IS NOT NULL)                                             |
+| public     | profiles  | profiles_pkey                  | CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)                                                                                                     |
+
+
