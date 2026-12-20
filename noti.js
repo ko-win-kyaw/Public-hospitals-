@@ -1,10 +1,6 @@
 (function () {
     'use strict';
 
-    // ============================================================
-    // GLOBAL HELPERS
-    // ============================================================
-
     function getSupabase() {
         const sb = window.supabaseClient;
 
