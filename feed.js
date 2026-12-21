@@ -2950,18 +2950,23 @@ window.togglePinPost = async function(postId) {
                 return;
             }
 
-            // SIGNED_IN / SIGNED_OUT must continue to refresh Feed.
-        }
-
-        if (!shouldForceReload) {
+        // Skip redundant SIGNED_IN for the same
+        // already-known authenticated user.
+        // Initial feed loading is handled separately
+        // by waitForAuthThenLoadFeed().
+        if (
+            eventType === 'SIGNED_IN' &&
+            nextUserId &&
+            nextUserId === _lastFeedAuthUserId
+        ) {
+            console.log(
+                '⏭️ Feed reload skipped: same authenticated user'
+            );
             return;
         }
 
-        if (nextUserId === _lastFeedAuthUserId &&
-            eventType !== 'SIGNED_IN') {
-            console.log('⏭️ Feed reload skipped: same authenticated user');
-            return;
-        }
+            
+          
 
         _lastFeedAuthUserId = nextUserId;
 
