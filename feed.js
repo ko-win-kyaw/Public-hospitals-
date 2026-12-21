@@ -2903,19 +2903,22 @@ window.togglePinPost = async function(postId) {
 
     window.loadNewsFeed = loadFeedPosts;
 
+        // ============================================================
+    // AUTH STATE CHANGE — INITIAL LOGIN + REDUNDANT REFRESH FIX
     // ============================================================
-    // AUTH STATE CHANGE — INITIAL LOGIN FIX
-    // ============================================================
+
     let _lastFeedAuthUserId = null;
     let _authFeedReloadTimer = null;
     let _feedAuthInitialized = false;
 
     window.addEventListener('authStateChanged', (e) => {
+
         const detail = e.detail || {};
         const user = detail.user || null;
         const nextUserId = user?.id || null;
         const eventType = detail.event || 'UNKNOWN';
-        const shouldForceReload = detail.forceFeedReload === true;
+        const shouldForceReload =
+            detail.forceFeedReload === true;
 
         console.log(
             '🔐 Auth Changed:',
@@ -2925,17 +2928,29 @@ window.togglePinPost = async function(postId) {
             shouldForceReload
         );
 
+        // --------------------------------------------------------
+        // UPDATE CURRENT USER STATE
+        // --------------------------------------------------------
+
         if (window._state) {
             window._state.currentUser = user;
             window._state.currentUserId = nextUserId;
         }
 
-        if (typeof window.updateHeaderDisplayName === 'function') {
+        if (
+            typeof window.updateHeaderDisplayName === 'function'
+        ) {
             window.updateHeaderDisplayName();
         }
 
-        // First auth event: remember the initial state.
-        if (!_feedAuthInitialized) {
+        // --------------------------------------------------------
+        // DETECT FIRST AUTH EVENT
+        // --------------------------------------------------------
+
+        const isFirstAuthEvent = !_feedAuthInitialized;
+
+        if (isFirstAuthEvent) {
+
             _feedAuthInitialized = true;
             _lastFeedAuthUserId = nextUserId;
 
@@ -2946,15 +2961,23 @@ window.togglePinPost = async function(postId) {
             );
 
             // INITIAL_SESSION only initializes state.
-            if (eventType !== 'SIGNED_IN' && eventType !== 'SIGNED_OUT') {
+            if (
+                eventType !== 'SIGNED_IN' &&
+                eventType !== 'SIGNED_OUT'
+            ) {
                 return;
             }
+        }
 
-        // Skip redundant SIGNED_IN for the same
-        // already-known authenticated user.
-        // Initial feed loading is handled separately
-        // by waitForAuthThenLoadFeed().
+        // --------------------------------------------------------
+        // SKIP REDUNDANT SAME-USER SIGNED_IN
+        //
+        // Do not skip the first SIGNED_IN.
+        // New account login must still refresh Feed.
+        // --------------------------------------------------------
+
         if (
+            !isFirstAuthEvent &&
             eventType === 'SIGNED_IN' &&
             nextUserId &&
             nextUserId === _lastFeedAuthUserId
@@ -2962,27 +2985,53 @@ window.togglePinPost = async function(postId) {
             console.log(
                 '⏭️ Feed reload skipped: same authenticated user'
             );
+
             return;
         }
 
-            
-          
+        // --------------------------------------------------------
+        // ONLY PROCESS EVENTS THAT REQUIRE FEED RELOAD
+        // --------------------------------------------------------
+
+        if (!shouldForceReload) {
+            return;
+        }
+
+        // --------------------------------------------------------
+        // SAVE NEW AUTH USER
+        // --------------------------------------------------------
 
         _lastFeedAuthUserId = nextUserId;
+
+        // --------------------------------------------------------
+        // DEBOUNCE FEED RELOAD
+        // --------------------------------------------------------
 
         clearTimeout(_authFeedReloadTimer);
 
         _authFeedReloadTimer = setTimeout(() => {
-            if (typeof window.loadFeedPosts !== 'function') {
-                console.warn('[FEED AUTH] loadFeedPosts unavailable');
+
+            if (
+                typeof window.loadFeedPosts !== 'function'
+            ) {
+                console.warn(
+                    '[FEED AUTH] loadFeedPosts unavailable'
+                );
+
                 return;
             }
 
-            console.log('🔄 Auth change requires feed refresh');
+            console.log(
+                '🔄 Auth change requires feed refresh'
+            );
 
             window.loadFeedPosts(true);
+
         }, 150);
+
     });
+    
+        
 
     window.addEventListener('followStatusChanged', (e) => {
         const detail = e.detail || {};
