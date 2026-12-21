@@ -2904,7 +2904,7 @@ window.togglePinPost = async function(postId) {
     window.loadNewsFeed = loadFeedPosts;
 
         // ============================================================
-    // AUTH STATE CHANGE — INITIAL LOGIN + REDUNDANT REFRESH FIX
+    // AUTH STATE CHANGE — REDUNDANT FEED RELOAD FIX
     // ============================================================
 
     let _lastFeedAuthUserId = null;
@@ -2928,10 +2928,6 @@ window.togglePinPost = async function(postId) {
             shouldForceReload
         );
 
-        // --------------------------------------------------------
-        // UPDATE CURRENT USER STATE
-        // --------------------------------------------------------
-
         if (window._state) {
             window._state.currentUser = user;
             window._state.currentUserId = nextUserId;
@@ -2943,14 +2939,10 @@ window.togglePinPost = async function(postId) {
             window.updateHeaderDisplayName();
         }
 
-        // --------------------------------------------------------
-        // DETECT FIRST AUTH EVENT
-        // --------------------------------------------------------
-
+        // Remember whether this is the first auth event.
         const isFirstAuthEvent = !_feedAuthInitialized;
 
         if (isFirstAuthEvent) {
-
             _feedAuthInitialized = true;
             _lastFeedAuthUserId = nextUserId;
 
@@ -2960,7 +2952,7 @@ window.togglePinPost = async function(postId) {
                 nextUserId || 'GUEST'
             );
 
-            // INITIAL_SESSION only initializes state.
+            // INITIAL_SESSION only initializes auth state.
             if (
                 eventType !== 'SIGNED_IN' &&
                 eventType !== 'SIGNED_OUT'
@@ -2969,13 +2961,8 @@ window.togglePinPost = async function(postId) {
             }
         }
 
-        // --------------------------------------------------------
-        // SKIP REDUNDANT SAME-USER SIGNED_IN
-        //
+        // Skip repeated SIGNED_IN for the same user.
         // Do not skip the first SIGNED_IN.
-        // New account login must still refresh Feed.
-        // --------------------------------------------------------
-
         if (
             !isFirstAuthEvent &&
             eventType === 'SIGNED_IN' &&
@@ -2985,27 +2972,15 @@ window.togglePinPost = async function(postId) {
             console.log(
                 '⏭️ Feed reload skipped: same authenticated user'
             );
-
             return;
         }
 
-        // --------------------------------------------------------
-        // ONLY PROCESS EVENTS THAT REQUIRE FEED RELOAD
-        // --------------------------------------------------------
-
+        // Only reload when config.js explicitly requests it.
         if (!shouldForceReload) {
             return;
         }
 
-        // --------------------------------------------------------
-        // SAVE NEW AUTH USER
-        // --------------------------------------------------------
-
         _lastFeedAuthUserId = nextUserId;
-
-        // --------------------------------------------------------
-        // DEBOUNCE FEED RELOAD
-        // --------------------------------------------------------
 
         clearTimeout(_authFeedReloadTimer);
 
@@ -3017,7 +2992,6 @@ window.togglePinPost = async function(postId) {
                 console.warn(
                     '[FEED AUTH] loadFeedPosts unavailable'
                 );
-
                 return;
             }
 
@@ -3030,8 +3004,6 @@ window.togglePinPost = async function(postId) {
         }, 150);
 
     });
-    
-        
 
     window.addEventListener('followStatusChanged', (e) => {
         const detail = e.detail || {};
