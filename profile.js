@@ -2256,6 +2256,134 @@ if (deleteBtn) {
                 // ====================================================
                 card.dataset.postType =
                     'profile';
+                
+// ====================================================
+// PROFILE OWNER PIN — NON-ADMIN OWNER ONLY
+// Admin Pin behavior remains unchanged.
+// ====================================================
+const profileState = window._state || {};
+const currentUserId = profileState.currentUserId || null;
+const viewingUserId =
+    profileState.viewingUserId ||
+    currentUserId;
+
+const isProfileOwner =
+    currentUserId === post.user_id &&
+    viewingUserId === post.user_id;
+
+if (isProfileOwner) {
+    const menuWrap =
+        card.querySelector('.post-admin-actions');
+
+    if (menuWrap) {
+        const hasExistingAdminPin =
+            Array.from(
+                menuWrap.querySelectorAll('button')
+            ).some(button =>
+                button.title === 'Pin Post' ||
+                button.title === 'Unpin Post'
+            );
+
+        // Existing Admin Pin must not be duplicated.
+        if (!hasExistingAdminPin) {
+            const pinBtn =
+                document.createElement('button');
+
+            pinBtn.type = 'button';
+            pinBtn.style.cssText =
+                'background:none;border:none;' +
+                'cursor:pointer;font-size:14px;' +
+                'padding:2px;';
+
+            const updatePinButton = () => {
+                pinBtn.textContent =
+                    post.is_pinned ? '📌' : '📍';
+
+                pinBtn.title =
+                    post.is_pinned
+                        ? 'Unpin Profile Post'
+                        : 'Pin Profile Post';
+            };
+
+            updatePinButton();
+
+            pinBtn.addEventListener(
+                'click',
+                async event => {
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    if (pinBtn.disabled) return;
+
+                    pinBtn.disabled = true;
+
+                    try {
+                        const client =
+                            getSupabaseClient();
+
+                        if (!client) {
+                            throw new Error(
+                                'Database မချိတ်ဆက်နိုင်ပါ။'
+                            );
+                        }
+
+                        const { data, error } =
+                            await client.rpc(
+                                'profile_owner_toggle_pin',
+                                {
+                                    p_post_id: post.id
+                                }
+                            );
+
+                        if (error) throw error;
+
+                        const result =
+                            Array.isArray(data)
+                                ? data[0]
+                                : data;
+
+                        if (result?.success !== true) {
+                            throw new Error(
+                                result?.error ||
+                                'Profile Pin မအောင်မြင်ပါ။'
+                            );
+                        }
+
+                        showToastMessage(
+                            result.new_state
+                                ? '📌 Profile Post ကို Pin လုပ်ပြီးပါပြီ။'
+                                : 'Profile Post ကို Unpin လုပ်ပြီးပါပြီ။',
+                            'success'
+                        );
+
+                        await loadProfileFeedPosts(true);
+
+                    } catch (err) {
+                        console.error(
+                            '[PROFILE OWNER PIN]',
+                            err
+                        );
+
+                        showToastMessage(
+                            err?.message ||
+                            'Pin ပြုလုပ်၍ မရပါ။',
+                            'error'
+                        );
+
+                    } finally {
+                        pinBtn.disabled = false;
+                    }
+                }
+            );
+
+            menuWrap.insertBefore(
+                pinBtn,
+                menuWrap.firstChild
+            );
+        }
+    }
+}
+
 
                 if (post.page_id) {
                     card.dataset.pageId =
