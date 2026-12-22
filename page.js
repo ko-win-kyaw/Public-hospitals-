@@ -4247,33 +4247,10 @@ function bindPageCoverUpload() {
  * ================================================================ */
 
 function bindPageMediaPreview() {
-
-    const input =
-        pageEl(
-            'mediaInputPage'
-        );
-
-    if (
-        !input ||
-        input.dataset.pageMediaBound ===
-        'true'
-    ) {
-
-        return;
-    }
-
-    input.addEventListener(
-        'change',
-        event => {
-
-            handlePageMediaPreview(
-                event.target
-            );
-        }
-    );
-
-    input.dataset.pageMediaBound =
-        'true';
+    // upload.js က mediaInputPage change event
+    // နဲ့ Preview ကို တစ်နေရာတည်းမှာ ကိုင်တွယ်သည်။
+    // Duplicate event binding မလုပ်တော့ပါ။
+    return;
 }
 
 
