@@ -2395,6 +2395,87 @@ function addPageOwnerPinButton(
     actions.appendChild(pinButton);
 }
 
+
+function addPageImageCaptions(post, postElement) {
+    if (
+        !post ||
+        post.post_type !== 'page' ||
+        !postElement ||
+        !Array.isArray(post.image_captions) ||
+        !Array.isArray(post.media_urls)
+    ) {
+        return;
+    }
+
+    const mediaContainer = postElement.querySelector(
+        '.post-media-container'
+    );
+
+    if (!mediaContainer) return;
+
+    const imageWrappers = Array.from(
+        mediaContainer.children
+    );
+
+    imageWrappers.forEach((imageWrapper, index) => {
+        const caption = post.image_captions[index];
+
+        if (
+            typeof caption !== 'string' ||
+            !caption.trim()
+        ) {
+            return;
+        }
+
+        const image = imageWrapper.querySelector('img');
+        if (!image) return;
+
+        imageWrapper.style.display = 'flex';
+        imageWrapper.style.flexDirection = 'column';
+        imageWrapper.style.alignItems = 'stretch';
+        imageWrapper.style.overflow = 'visible';
+
+        const captionBox = document.createElement('div');
+        captionBox.className = 'page-image-caption';
+        captionBox.style.cssText =
+            'padding:8px 9px;background:#fff;' +
+            'color:#333;font-size:13px;line-height:1.6;' +
+            'overflow-wrap:anywhere;white-space:pre-wrap;';
+
+        const captionText = document.createElement('div');
+        captionText.textContent = caption;
+        captionText.style.maxHeight = '4.8em';
+        captionText.style.overflow = 'hidden';
+
+        const toggleButton = document.createElement('button');
+        toggleButton.type = 'button';
+        toggleButton.textContent = 'See more';
+        toggleButton.style.cssText =
+            'display:block;margin-top:4px;padding:0;' +
+            'border:0;background:transparent;color:#1877f2;' +
+            'font-size:12px;font-weight:600;cursor:pointer;';
+
+        let expanded = false;
+
+        toggleButton.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            expanded = !expanded;
+
+            captionText.style.maxHeight =
+                expanded ? 'none' : '4.8em';
+
+            toggleButton.textContent =
+                expanded ? 'See less' : 'See more';
+        });
+
+        captionBox.appendChild(captionText);
+        captionBox.appendChild(toggleButton);
+        imageWrapper.appendChild(captionBox);
+    });
+}
+
 /* ================================================================
  * RENDER PAGE FEED
  * ================================================================ */
@@ -2465,12 +2546,17 @@ function renderPageFeed(
                     post
                 );
 
-            
+    
 
-if (
+         if (
     element instanceof
     HTMLElement
 ) {
+    addPageImageCaptions(
+        post,
+        element
+    );
+
     addPageOwnerPinButton(
         post,
         element,
@@ -2480,8 +2566,7 @@ if (
     fragment.appendChild(
         element
     );
-}
-            
+}   
         } catch (err) {
 
             pageError(
