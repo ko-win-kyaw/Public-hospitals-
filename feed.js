@@ -485,7 +485,8 @@ async function fetchPageFeed(
             data,
             error
         } = await client.rpc(
-            'get_page_posts_with_reactions',
+            'get_page_posts_with_captions',
+            
             {
                 p_page_id: pageId,
                 p_limit: safeLimit,
