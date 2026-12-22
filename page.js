@@ -2274,6 +2274,128 @@ function getPageFeedContainer() {
 
 
 /* ================================================================
+ * PAGE OWNER PIN
+ * ================================================================ */
+
+function addPageOwnerPinButton(
+    post,
+    postElement,
+    page = PAGE_STATE.selectedPage
+) {
+    if (
+        !post ||
+        !postElement ||
+        !page ||
+        !userOwnsPage(page) ||
+        post.post_type !== 'page' ||
+        post.page_id !== page.id
+    ) {
+        return;
+    }
+
+    const header = postElement.querySelector('.post-header');
+
+    if (!header) return;
+
+    let actions = header.querySelector('.post-admin-actions');
+
+    if (!actions) {
+        actions = document.createElement('div');
+        actions.className = 'post-admin-actions';
+        actions.style.cssText =
+            'position:absolute;top:0;right:0;' +
+            'display:flex;gap:6px;z-index:5;flex-shrink:0;';
+
+        header.appendChild(actions);
+    }
+
+    // Admin Pin ရှိပြီးသားဆိုရင် ထပ်မထည့်ပါ။
+    const existingAdminPin = Array.from(
+        actions.querySelectorAll('button')
+    ).some(button =>
+        /pin post|unpin post/i.test(button.title)
+    );
+
+    if (existingAdminPin) return;
+
+    const pinButton = document.createElement('button');
+    pinButton.type = 'button';
+    pinButton.dataset.pageOwnerPin = 'true';
+    pinButton.style.cssText =
+        'background:none;border:none;cursor:pointer;' +
+        'font-size:14px;color:#555;padding:2px;';
+
+    function updateLabel(isPinned) {
+        pinButton.textContent = isPinned ? '📌' : '📍';
+        pinButton.title = isPinned ? 'Unpin Page Post' : 'Pin Page Post';
+        pinButton.setAttribute(
+            'aria-label',
+            pinButton.title
+        );
+    }
+
+    updateLabel(post.is_pinned === true);
+
+    pinButton.addEventListener('click', async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (pinButton.dataset.pending === 'true') return;
+
+        const client = getPageSupabase();
+
+        if (!client) {
+            pageToast('Database မချိတ်ဆက်နိုင်ပါ။', 'error');
+            return;
+        }
+
+        pinButton.dataset.pending = 'true';
+        pinButton.disabled = true;
+
+        try {
+            const { data, error } = await client.rpc(
+                'page_owner_toggle_pin',
+                {
+                    p_post_id: post.id
+                }
+            );
+
+            if (error) throw error;
+
+            if (!data || data.success !== true) {
+                throw new Error(
+                    data?.error || 'Pin ပြုလုပ်၍ မရပါ။'
+                );
+            }
+
+            pageToast(
+                data.new_state
+                    ? '📌 Page Post ကို Pin လုပ်ပြီးပါပြီ။'
+                    : 'Page Post ကို Unpin လုပ်ပြီးပါပြီ။',
+                'success'
+            );
+
+            // Database မှ ပြန်ယူပြီး Pinned Post ကို အပေါ်ဆုံးပြပါ။
+            await loadPageFeed(page);
+
+        } catch (error) {
+            pageError('Page Owner Pin failed:', error);
+            pageToast(
+                error?.message || 'Pin ပြုလုပ်၍ မရပါ။',
+                'error'
+            );
+        } finally {
+            if (pinButton.isConnected) {
+                delete pinButton.dataset.pending;
+                pinButton.disabled = false;
+            }
+        }
+    });
+
+    actions.appendChild(pinButton);
+}
+
+/* ================================================================
  * RENDER PAGE FEED
  * ================================================================ */
 
@@ -2343,16 +2465,23 @@ function renderPageFeed(
                     post
                 );
 
-            if (
-                element instanceof
-                HTMLElement
-            ) {
+            
 
-                fragment.appendChild(
-                    element
-                );
-            }
+if (
+    element instanceof
+    HTMLElement
+) {
+    addPageOwnerPinButton(
+        post,
+        element,
+        PAGE_STATE.selectedPage
+    );
 
+    fragment.appendChild(
+        element
+    );
+}
+            
         } catch (err) {
 
             pageError(
