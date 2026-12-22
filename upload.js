@@ -1159,44 +1159,42 @@ function getUserTier(profile) {
           removeBtn
         );
 
-        // Page image caption only
-        if (isPageImage) {
-          const captionInput =
-            document.createElement('textarea');
+       
+// Page image caption only
+if (isPageImage) {
+    const captionInput =
+        document.createElement('textarea');
 
-          captionInput.type = 'text';
-          captionInput.placeholder =
-            'ဒီပုံအတွက် Caption ရေးပါ...';
+    captionInput.placeholder =
+        'ဒီပုံအတွက် Caption ရေးပါ...';
 
-          captionInput.maxLength = 2000;
-          captionInput.rows = 3;
+    captionInput.maxLength = 2000;
+    captionInput.rows = 3;
 
-          captionInput.value =
-            UploadState.imageCaptions.get(
-              preview.file
-            ) || '';
+    captionInput.value =
+        UploadState.imageCaptions.get(
+            preview.file
+        ) || '';
 
-          captionInput.style.width = '100%';
-          captionInput.style.minHeight = '70px';
-          captionInput.style.boxSizing = 'border-box';
-          captionInput.style.resize = 'vertical';
-          captionInput.style.padding = '7px';
-          captionInput.style.border = '1px solid #ccc';
-          captionInput.style.borderRadius = '7px';
-          captionInput.style.fontSize = '13px';
+    captionInput.style.width = '100%';
+    captionInput.style.minHeight = '70px';
+    captionInput.style.boxSizing = 'border-box';
+    captionInput.style.resize = 'vertical';
+    captionInput.style.padding = '7px';
+    captionInput.style.border = '1px solid #ccc';
+    captionInput.style.borderRadius = '7px';
+    captionInput.style.fontSize = '13px';
 
-          captionInput.addEventListener(
-            'input',
-            () => {
-              UploadState.imageCaptions.set(
-                preview.file,
-                captionInput.value
-              );
-            }
-          );
+    captionInput.addEventListener('input', () => {
+        UploadState.imageCaptions.set(
+            preview.file,
+            captionInput.value
+        );
+    });
 
-          wrapper.appendChild(captionInput);
-        }
+    wrapper.appendChild(captionInput);
+}
+
 
         previewBox.appendChild(
           wrapper
