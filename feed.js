@@ -3687,6 +3687,8 @@ window.togglePinPost = async function(postId) {
             const contentDiv = document.createElement('div');
             contentDiv.className = 'post-content';
             contentDiv.textContent = post.content;
+                contentDiv.style.setProperty('font-size', '16px', 'important');
+    contentDiv.style.setProperty('line-height', '1.6', 'important');
             container.appendChild(contentDiv);
         }
 
