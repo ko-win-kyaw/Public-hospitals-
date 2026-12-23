@@ -2516,49 +2516,41 @@ const isProfileOwner =
     // ============================================================
 
     function openFriendProfile(userId) {
-        if (!isValidUUID(userId)) {
-            return;
-        }
-
-        const url =
-            `user.html?id=${encodeURIComponent(userId)}`;
-
-        // URL state ကို update
-        window.history.pushState(
-            {
-                profileUserId: userId
-            },
-            '',
-            url
-        );
-
-        if (
-            typeof window.showTab === 'function'
-        ) {
-            /*
-             * all.js / showTab() owns SPA
-             * Profile initialization.
-             *
-             * Do NOT call initProfile() again here,
-             * otherwise the Profile can be initialized
-             * twice (double render, duplicate listeners,
-             * double RPC calls).
-             */
-            window.showTab('profileTab');
-
-            return;
-        }
-
-        /*
-         * Fallback only when SPA navigation
-         * layer is unavailable.
-         */
-        if (
-            typeof window.initProfile === 'function'
-        ) {
-            window.initProfile();
-        }
+    if (!isValidUUID(userId)) {
+        return;
     }
+
+    // Search Box နဲ့ Search Results ကို ရှင်းမယ်
+    clearProfileSearchUI();
+
+    const url =
+        `user.html?id=${encodeURIComponent(userId)}`;
+
+    // URL state ကို update
+    window.history.pushState(
+        {
+            profileUserId: userId
+        },
+        '',
+        url
+    );
+
+    if (
+        typeof window.showTab === 'function'
+    ) {
+        window.showTab('profileTab');
+
+        return;
+    }
+
+    if (
+        typeof window.initProfile === 'function'
+    ) {
+        window.initProfile();
+    }
+}
+    
+    
 
     window.openFriendProfile =
         openFriendProfile;
@@ -2582,6 +2574,27 @@ const isProfileOwner =
 
     let profileSearchTimer = null;
 
+    function clearProfileSearchUI() {
+    clearTimeout(profileSearchTimer);
+    profileSearchTimer = null;
+
+    const input = document.getElementById(
+        'profileSearchInput'
+    );
+
+    const results = document.getElementById(
+        'profileSearchResults'
+    );
+
+    if (input) {
+        input.value = '';
+    }
+
+    if (results) {
+        results.innerHTML = '';
+        results.style.display = 'none';
+    }
+}
     async function searchProfileUsers(
         keyword,
         results
