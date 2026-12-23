@@ -2573,7 +2573,7 @@ const isProfileOwner =
     // ============================================================
 
     let profileSearchTimer = null;
-
+let profileSearchRequestId = 0;
     function clearProfileSearchUI() {
     clearTimeout(profileSearchTimer);
     profileSearchTimer = null;
