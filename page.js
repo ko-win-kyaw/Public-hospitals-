@@ -3898,14 +3898,27 @@ function renderPageSearchResults(
         );
 
         button.addEventListener(
-            'click',
-            async () => {
+    'click',
+    async () => {
 
-                await selectPage(
-                    page.id
-                );
-            }
-        );
+        clearTimeout(PAGE_STATE.searchTimer);
+        PAGE_STATE.searchTimer = null;
+
+        // လက်ရှိ Search request အဟောင်းများကို ပယ်ဖျက်ရန်
+        PAGE_STATE.searchRequestId++;
+
+        const searchInput = pageEl('searchInput');
+
+        if (searchInput) {
+            searchInput.value = '';
+        }
+
+        renderPageSearchResults([]);
+
+        await selectPage(page.id);
+    }
+);
+        
 
         fragment.appendChild(
             button
