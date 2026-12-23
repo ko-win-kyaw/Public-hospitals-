@@ -2277,10 +2277,11 @@ const isProfileOwner =
     currentUserId === post.user_id &&
     viewingUserId === post.user_id;
 
-if (
+    if (
     isProfileOwner &&
-    post.post_type === 'profile'
-) {
+    ['profile', 'feed'].includes(post.post_type)
+)
+{
     const menuWrap =
         card.querySelector('.post-admin-actions');
 
