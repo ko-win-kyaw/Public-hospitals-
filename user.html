@@ -1,0 +1,2049 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <meta
+        name="theme-color"
+        content="#800080"
+    >
+
+    <meta
+        name="mobile-web-app-capable"
+        content="yes"
+    >
+
+    <meta
+        name="apple-mobile-web-app-capable"
+        content="yes"
+    >
+
+    <link rel="manifest" href="/manifest.json">
+    
+    
+    <meta
+        name="apple-mobile-web-app-status-bar-style"
+        content="black-translucent"
+    >
+
+    <meta
+        name="referrer"
+        content="strict-origin-when-cross-origin"
+    >
+
+    <meta
+        http-equiv="Content-Security-Policy"
+        content="
+            default-src 'self';
+
+            script-src
+                'self'
+                https://cdn.jsdelivr.net
+                https://www.gstatic.com;
+
+            connect-src
+                'self'
+                https://cdn.jsdelivr.net
+                https://*.supabase.co
+                wss://*.supabase.co
+                https://iframe.mediadelivery.net
+                https://assets.mediadelivery.net
+                https://video.bunnycdn.com
+                https://*.bunnycdn.com
+                https://*.b-cdn.net
+                https://api.imgbb.com
+                https://firestore.googleapis.com
+                https://*.googleapis.com
+                https://*.firebaseio.com
+                wss://*.firebaseio.com;
+
+            img-src
+                'self'
+                data:
+                blob:
+                https:;
+
+            media-src
+                'self'
+                blob:
+                https:
+                https://*.b-cdn.net
+                https://*.bunnycdn.com;
+
+            style-src
+                'self'
+                'unsafe-inline'
+                https://cdn.jsdelivr.net;
+
+            font-src
+                'self'
+                data:
+                https:;
+
+            frame-src
+                'self'
+                https://iframe.mediadelivery.net
+                https://*.mediadelivery.net;
+
+            object-src 'none';
+
+            base-uri 'self';
+
+            form-action 'self';
+
+            
+        "
+    >
+
+    <title>Emotion Social Platform</title>
+
+    <!-- ဒီနေရာမှာ သီးသန့်ခွဲထားတဲ့ style.css ကို ချိတ်ဆက်ထားပါတယ် -->
+    <link rel="stylesheet" href="style1.css">
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js"
+        defer
+    ></script>
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.48.1/dist/umd/supabase.min.js"
+        defer
+    ></script>
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/tus-js-client@2.3.1/dist/tus.min.js"
+        defer
+    ></script>
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/hls.js@1.5.7/dist/hls.min.js"
+        defer
+    ></script>
+</head>
+
+<body>
+
+    <div
+        id="toast-container"
+        role="region"
+        aria-live="assertive"
+        aria-atomic="true"
+        aria-label="အကြောင်းကြားချက်များ"
+    ></div>
+
+    <header
+        class="global-header"
+        role="banner"
+    >
+
+        <div class="logo">
+            <div
+                class="e-box"
+                aria-hidden="true"
+            >
+                <span class="e-letter">E</span>
+            </div>
+
+            <div class="logo-text">m</div>
+        </div>
+
+        <div class="header-user-info">
+
+            <div class="header-user-left">
+
+                <span
+                    id="userNameDisplay"
+                    style="color:#FFD700;font-weight:600;"
+                    role="button"
+                    tabindex="0"
+                    aria-label="Profile ဖွင့်ရန်"
+                >
+                    User Name
+                </span>
+
+                <span
+                    id="adminBadge"
+                    class="badge-chip admin"
+                    style="display:none;"
+                    aria-label="Administrator"
+                >
+                    ADMIN
+                </span>
+
+            </div>
+
+            <div class="header-actions">
+
+                <a
+                    href="#"
+                    id="btnHeaderNoti"
+                    class="btn-header-noti"
+                    title="Noti"
+                    aria-label="Noti"
+                    data-action="open-notification"
+                >
+                    🔔
+                </a>
+
+                <button
+                    id="btnLogout"
+                    type="button"
+                >
+                    ထွက်ရန်
+                </button>
+
+            </div>
+
+        </div>
+
+    </header>
+
+    <main
+        id="app"
+        class="main-content"
+    >
+
+        <!-- ========================================================
+             TAB 1 — FEED
+             ======================================================== -->
+        <section
+            id="feedTab"
+            class="app-tab"
+            aria-label="Feed"
+        >
+
+            <div class="create-post-card">
+
+                <textarea
+                    id="postContent"
+                    rows="3"
+                    maxlength="6000"
+                    placeholder="ဗဟုသုတများ မျှဝေပါ..."
+                    aria-label="Feed ပို့စ်အကြောင်းအရာ"
+                ></textarea>
+
+                <div class="video-warning-box">
+                    🇲🇲 ဗီဒီယို သတ်မှတ်ချက်အတိုင်း တင်ပါရန် 🌎
+                </div>
+
+                <div class="post-actions-container">
+
+                    <input
+                        type="file"
+                        id="mediaInput"
+                        accept="image/*,video/*"
+                        multiple
+                        hidden
+                        data-preview-target="mediaPreviewBox"
+                        aria-label="Feed ပုံ သို့မဟုတ် ဗီဒီယို ရွေးရန်"
+                    >
+
+                    <label
+                        for="mediaInput"
+                        class="media-upload-label"
+                    >
+                        📷 ပုံ / ဗီဒီယို
+                    </label>
+
+                    <button
+                        id="btnPost"
+                        type="button"
+                        data-init-pending="true"
+                        aria-label="Feed ပို့စ်တင်ရန်"
+                    >
+                        တင်မည်
+                    </button>
+
+                </div>
+
+                <div
+                    id="mediaPreviewBox"
+                    class="media-preview-box-grid"
+                    aria-live="polite"
+                ></div>
+
+            </div>
+
+            <div
+                id="newsFeed"
+                aria-live="polite"
+                aria-busy="true"
+            >
+                <div class="loading-status">
+                    ⏳ ပို့စ်များကို ရှာဖွေနေပါသည်...
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ========================================================
+             TAB 2 — PROFILE
+             ======================================================== -->
+        <section
+            id="profileTab"
+            class="app-tab"
+            style="display:none;"
+            aria-label="Profile"
+        >
+
+            <div class="profile-card">
+
+                <div class="cover-photo">
+
+                    <img
+                        src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MDAiIGhlaWdodD0iMzAwIiBmaWxsPSIjZGRkIj48cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjMwMCIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyNCIgZmlsbD0iIzk5OSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zZW0iPk5vIENvdmVyPC90ZXh0Pjwvc3ZnPg=="
+                        id="userCover"
+                        alt="User Cover"
+                        width="800"
+                        height="300"
+                        decoding="async"
+                    >
+
+                    <label
+                        for="coverIn"
+                        class="btn-cover"
+                    >
+                        📷 Edit Cover
+                    </label>
+
+                    <input
+                        type="file"
+                        id="coverIn"
+                        hidden
+                        accept="image/*"
+                        data-upload-type="cover"
+                        aria-label="Profile cover ရွေးရန်"
+                    >
+
+                </div>
+
+                <div class="profile-info">
+
+                    <div class="avatar-box">
+
+                        <img
+                            src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+                            id="userAvatar"
+                            alt="User Avatar"
+                            width="100"
+                            height="100"
+                            decoding="async"
+                        >
+
+                        <label
+                            for="avatarIn"
+                            class="btn-avatar"
+                        >
+                            📷
+                        </label>
+
+                        <input
+                            type="file"
+                            id="avatarIn"
+                            hidden
+                            accept="image/*"
+                            data-upload-type="avatar"
+                            aria-label="Profile avatar ရွေးရန်"
+                        >
+
+                    </div>
+
+                    <div
+                        class="name-box"
+                        style="margin-left:10px;"
+                    >
+
+                        <h3 id="pName">
+                            Loading...
+                        </h3>
+
+                        <p
+                            id="pTier"
+                            style="font-size:12px;color:gray;"
+                        >
+                            Normal User
+                        </p>
+
+                    </div>
+                     <!-- Account Delete Button -->
+    <div
+        id="accountDeleteBox"
+        style="
+    margin-left:auto;
+    margin-right:10px;
+    align-self:center;
+    flex-shrink:0;
+    position:relative;
+    top:14px;
+"
+        
+    >
+
+        <button
+            id="btnDeleteAccount"
+            type="button"
+            style="
+                display:none;
+                border:1px solid #dc2626;
+                background:#fff;
+                color:#dc2626;
+                border-radius:6px;
+                padding:6px 9px;
+                font-size:12px;
+                cursor:pointer;
+            "
+        >
+            ဖျက်ရန်
+        </button>
+
+    </div>
+
+                </div>
+
+                <div class="stats-row">
+
+                    <div
+                        class="stat-item"
+                        id="profileFollowStat"
+                    >
+
+                        <button
+                            id="profileFollowBtn"
+                            type="button"
+                            data-is-following="false"
+                            aria-label="Follow"
+                            title="Follow"
+                            style="
+                                width:42px;
+                                height:42px;
+                                border:none;
+                                border-radius:50%;
+                                background:#3b82f6;
+                                color:#fff;
+                                font-size:26px;
+                                font-weight:bold;
+                                line-height:42px;
+                                padding:0;
+                                cursor:pointer;
+                            "
+                        >
+                            +
+                        </button>
+
+                    </div>
+
+                    <div class="stat-item">
+
+                        <div
+                            class="stat-number"
+                            id="userFollowerCount"
+                        >
+                            0
+                        </div>
+
+                        <div>
+                            Followers
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div
+                    class="user-search-section"
+                    style="
+                        margin:15px;
+                        padding:10px;
+                        background:#f9f9f9;
+                        border-radius:15px;
+                    "
+                >
+
+                    <h4
+                        style="
+                            margin-bottom:10px;
+                            font-size:14px;
+                            color:#6A1B9A;
+                        "
+                    >
+                        🔍 တခြားသူငယ်ချင်းများကို ရှာဖွေရန်
+                    </h4>
+
+                    <div style="position:relative;">
+
+                        <input
+                            type="text"
+                            id="profileSearchInput"
+                            placeholder="အမည်ရိုက်ထည့်ပါ..."
+                            maxlength="80"
+                            autocomplete="off"
+                            inputmode="search"
+                            style="
+                                width:100%;
+                                padding:10px 10px 10px 35px;
+                                border-radius:20px;
+                                border:1px solid #ddd;
+                                box-sizing:border-box;
+                            "
+                        >
+
+                        <span
+                            style="
+                                position:absolute;
+                                left:12px;
+                                top:10px;
+                                color:#888;
+                            "
+                            aria-hidden="true"
+                        >
+                            🔍
+                        </span>
+
+                    </div>
+
+                    <div
+                        id="profileSearchResults"
+                        style="
+                            margin-top:10px;
+                            max-height:300px;
+                            overflow-y:auto;
+                            overscroll-behavior:contain;
+                        "
+                    ></div>
+
+                </div>
+
+                <div
+                    id="status"
+                    style="
+                        display:none;
+                        text-align:center;
+                        padding:5px;
+                        color:purple;
+                        font-weight:bold;
+                    "
+                    role="status"
+                    aria-live="polite"
+                >
+                    ⏳ မီဒီယာ တင်နေပါသည်...
+                </div>
+
+            </div>
+
+            <div class="card">
+
+                <textarea
+                    id="postContentProfile"
+                    rows="3"
+                    maxlength="6000"
+                    placeholder="ဗဟုသုတများ မျှဝေပါ..."
+                    aria-label="Profile ပို့စ်အကြောင်းအရာ"
+                    style="
+                        width:100%;
+                        border-radius:8px;
+                        padding:10px;
+                        border:1px solid #ddd;
+                        resize:none;
+                    "
+                ></textarea>
+
+                <div
+                    id="uploadLimitWarningProfile"
+                    class="upload-warning"
+                    role="note"
+                    style="
+                        background-color:#5352ed;
+                        width:100%;
+                        color:#fff;
+                        border-radius:8px;
+                        text-align:center;
+                        padding:5px;
+                        font-size:12px;
+                        margin-bottom:8px;
+                    "
+                >
+                    👋 ဗီဒီယို သတ်မှတ်ချက်အတိုင်း တင်ပါရန် 🌍
+                </div>
+
+                <div
+                    style="
+                        display:flex;
+                        gap:10px;
+                        margin-top:10px;
+                    "
+                >
+
+                    <input
+                        type="file"
+                        id="mediaInputProfile"
+                        accept="image/*,video/*"
+                        multiple
+                        hidden
+                        data-preview-target="mediaPreviewBoxProfile"
+                        aria-label="Profile ပုံ သို့မဟုတ် ဗီဒီယို ရွေးရန်"
+                    >
+
+                    <label
+                        for="mediaInputProfile"
+                        style="
+                            background:#eee;
+                            padding:10px;
+                            border-radius:5px;
+                            cursor:pointer;
+                            flex:1;
+                            text-align:center;
+                            font-weight:bold;
+                        "
+                    >
+                        📷 ပုံ/ဗီဒီယို ရွေးရန်
+                    </label>
+
+                    <button
+                        id="btnPostProfile"
+                        type="button"
+                        data-init-pending="true"
+                        style="
+                            flex:1;
+                            background:var(--purple);
+                            color:white;
+                            border:none;
+                            border-radius:5px;
+                            cursor:pointer;
+                            font-weight:bold;
+                        "
+                    >
+                        တင်မည်
+                    </button>
+
+                </div>
+
+                <div
+                    id="mediaPreviewBoxProfile"
+                    class="media-preview"
+                    style="display:none;"
+                    aria-live="polite"
+                ></div>
+
+            </div>
+
+            <!-- ========================================================
+     BADGE APPLICATION — SENIOR / GOLD / CROWN
+     ======================================================== -->
+<div class="apply-grid">
+
+    <!-- GOLD TIER -->
+    <div class="apply-card gold-card">
+        <div class="apply-card-header">
+            <span class="apply-icon" aria-hidden="true">💰</span>
+            <h5 class="apply-title">ရွှေရောင် $ အကောင့်</h5>
+        </div>
+        <p class="apply-subtitle">Apply for Gold Tier</p>
+        <button
+            id="btnApplyGold"
+            type="button"
+            class="apply-btn"
+            data-action="apply-gold"
+            data-action-label="လျှောက်ထားရန်"
+        >
+            လျှောက်ထားရန်
+        </button>
+    </div>
+
+    <!-- CROWN TIER -->
+    <div class="apply-card crown-card">
+        <div class="apply-card-header">
+            <span class="apply-icon" aria-hidden="true">👑</span>
+            <h5 class="apply-title">ခရမ်းရောင် Crown</h5>
+        </div>
+        <p class="apply-subtitle">Lifetime Membership</p>
+        <button
+            id="btnApplyCrown"
+            type="button"
+            class="apply-btn"
+            data-action="apply-crown"
+            data-action-label="လျှောက်ထားရန်"
+        >
+            လျှောက်ထားရန်
+        </button>
+    </div>
+
+   <!-- SENIOR TIER (အသစ် ထည့်) -->
+    <div class="apply-card senior-card">
+        <div class="apply-card-header">
+            <span class="apply-icon" aria-hidden="true">⭐</span>
+            <h5 class="apply-title">Senior Member</h5>
+        </div>
+        <p class="apply-subtitle">Verified Senior Account</p>
+        <button
+            id="btnApplySenior"
+            type="button"
+            class="apply-btn"
+            data-action="apply-senior"
+            data-action-label="လျှောက်ထားရန်"
+        >
+            admin only
+        </button>
+    </div> 
+
+</div>
+            
+
+            <div class="info-card">
+
+                <h4>
+                    📢 App Policy & Guarantees
+                </h4>
+
+                <div
+                    id="policyMyan"
+                    class="policy-text"
+                >
+            ဤ App သည် ဘက်လိုက်ခြင်းမရှိသော Social Media ဖြစ်ပါသည်။ နိုင်ငံအတွင်း သတင်းမှန်များရရှိရေး၊ ပညာရေး၊ ကျန်းမာရေး၊ စိုက်ပျိုးရေးနှင့် လူမှုရေးဗဟုသုတများ မျှဝေရန် ရည်ရွယ်ပါသည်။ အသုံးပြုသူတိုင်း၏ Data ကို ပေါက်ကြားမှုမရှိစေရန် အာမခံပါသည်။ appသည် userများထံမှ မည်သည့်အချက်အလတ်တစ်ခုမှ တောင်းဆိုထားခြင်းမရှိပါ။ app တွင် အရေးကြီးအချက်အလတ်များ သိမ်းဆည်းခြင်းမပြု့ရန်လည်းအကြံပြု့လိုပါသည်။
+            <br>• <b>Normal:</b> 50MB Media, 1000+ Suggestions.No business post.
+            <br>• <b>Gold (💰):</b> 150MB Media, 1000+ Suggestions, Livestream (No Replay), Business Posts.Page create.
+            <br> <b>Crown (👑):</b> 150MB Media, 4000+ Suggestions, Livestream (No reply),Lifetime Access,No business.Page create 
+            <br>⚠️ လူမျိုးရေး၊ ဘာသာရေး အမုန်းစကားများ လုံးဝ(လုံးဝ) ခွင့်မပြုပါ။ Likes 1000 မပြည့်သော Video များကို ၁ နှစ်အကြာတွင် Auto ဖျက်သိမ်းပါမည်။
+
+                            </div>
+                    
+                <div
+                    id="policyEng"
+                    class="policy-text"
+                    style="display:none;"
+                >
+                    EmotioN is a neutral social platform for sharing authentic news, education, health, and social knowledge. We guarantee user data privacy.
+                </div>
+
+            </div>
+
+            <div
+                class="card"
+                style="margin-bottom:20px;"
+            >
+
+                <h4
+                    style="
+                        text-align:center;
+                        margin-bottom:12px;
+                    "
+                >
+                    📝 App Feedback ပေးရန်
+                </h4>
+
+                <textarea
+                    id="feedbackMsg"
+                    maxlength="2000"
+                    style="
+                        width:100%;
+                        border-radius:8px;
+                        padding:10px;
+                        border:1px solid #ddd;
+                    "
+                    placeholder="App အသုံးပြုရတာ အဆင်ပြေရဲ့လား?"
+                ></textarea>
+
+                <button
+                    id="btnSubmitFeedback"
+                    type="button"
+                    data-action="submit-feedback"
+                    data-action-label="ပို့မည်"
+                    style="
+                        width:100%;
+                        margin-top:10px;
+                        padding:10px;
+                        background:var(--purple);
+                        color:white;
+                        border:none;
+                        border-radius:5px;
+                        font-weight:bold;
+                    "
+                >
+                    ပို့မည်
+                </button>
+
+            </div>
+
+            <div class="feed-divider"></div>
+
+            <div
+                id="newsFeedProfile"
+                style="
+                    width:100%;
+                    display:flex;
+                    flex-direction:column;
+                    align-items:center;
+                "
+                aria-live="polite"
+            >
+
+                <div class="loading-status">
+                    ⏳ ပို့စ်များကို ရှာဖွေနေပါသည်...
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ========================================================
+             TAB 3 — PAGE
+             ======================================================== -->
+        <section
+            id="pageTab"
+            class="app-tab"
+            style="display:none;"
+            aria-label="Page"
+        >
+
+            <div class="profile-card">
+
+                <div class="cover-photo">
+
+                    <img
+                        src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MDAiIGhlaWdodD0iMzAwIiBmaWxsPSIjZGRkIj48cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjMwMCIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyNCIgZmlsbD0iIzk5OSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zZW0iPk5vIENvdmVyPC90ZXh0Pjwvc3ZnPg=="
+                        id="pageCover"
+                        alt="Page Cover"
+                        width="800"
+                        height="300"
+                        decoding="async"
+                    >
+
+                    <label
+                        for="coverInPage"
+                        class="btn-cover"
+                    >
+                        📷 Edit Cover
+                    </label>
+
+                    <input
+                        type="file"
+                        id="coverInPage"
+                        hidden
+                        accept="image/*"
+                        data-upload-type="cover"
+                        data-page-upload="true"
+                        aria-label="Page cover ရွေးရန်"
+                    >
+
+                </div>
+
+                <div class="profile-info">
+
+                    <div class="avatar-box">
+
+                        <img
+                            src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
+                            id="pageAvatar"
+                            alt="Page Avatar"
+                            width="100"
+                            height="100"
+                            decoding="async"
+                        >
+
+                        <label
+                            for="avatarInPage"
+                            class="btn-avatar"
+                        >
+                            📷
+                        </label>
+
+                        <input
+                            type="file"
+                            id="avatarInPage"
+                            hidden
+                            accept="image/*"
+                            data-upload-type="avatar"
+                            data-page-upload="true"
+                            aria-label="Page avatar ရွေးရန်"
+                        >
+
+                    </div>
+
+                    <div
+                        class="name-box"
+                        style="margin-left:10px;"
+                    >
+
+                        <h3 id="pageName">
+                            Page Account ရွေးချယ်ပါ
+                        </h3>
+
+                        <p
+                            id="pageAccountStatus"
+                            style="font-size:12px;color:gray;"
+                        >
+                            Page Account
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <!-- Page Follow & Followers -->
+                <div
+                    class="page-follow-stats"
+                    style="
+                        display:flex;
+                        align-items:center;
+                        gap:16px;
+                        padding:12px 15px;
+                        flex-wrap:wrap;
+                    "
+                >
+                    <button
+                        id="pageFollowBtn"
+                        type="button"
+                        aria-label="Follow Page"
+                        aria-pressed="false"
+                        style="
+                            display:none;
+                            padding:8px 20px;
+                            border:0;
+                            border-radius:8px;
+                            background:#800080;
+                            color:#fff;
+                            font-weight:600;
+                            cursor:pointer;
+                        "
+                    >Follow</button>
+
+                    <div
+                        class="page-followers-info"
+                        style="text-align:center;"
+                    >
+                        <div
+                            id="pageFollowerCount"
+                            style="font-size:18px;font-weight:700;"
+                        >0</div>
+
+                        <div style="font-size:13px;">Followers</div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div
+                class="card"
+                id="createPageCard"
+                style="
+                    border:1px solid #ba68c8;
+                    background:linear-gradient(180deg,#fff,#faf5ff);
+                "
+            >
+
+                <div
+                    style="
+                        display:flex;
+                        align-items:center;
+                        justify-content:space-between;
+                        margin-bottom:12px;
+                    "
+                >
+
+                    <div>
+
+                        <h3
+                            style="
+                                color:var(--purple);
+                                font-size:18px;
+                                margin-bottom:3px;
+                            "
+                        >
+                            📄 Create Page
+                        </h3>
+
+                        <div
+                            style="
+                                font-size:11px;
+                                color:#777;
+                            "
+                        >
+                            သင့်ကိုယ်ပိုင် Page အသစ်တစ်ခု ဖန်တီးပါ
+                        </div>
+
+                    </div>
+
+                    <span
+                        style="
+                            background:#f3e5f5;
+                            color:#6a1b9a;
+                            border-radius:20px;
+                            padding:4px 9px;
+                            font-size:10px;
+                            font-weight:bold;
+                        "
+                    >
+                        PAGE
+                    </span>
+
+                </div>
+
+                <div style="margin-bottom:10px;">
+
+                    <label
+                        for="createPageName"
+                        style="
+                            display:block;
+                            font-size:12px;
+                            font-weight:bold;
+                            color:#555;
+                            margin-bottom:5px;
+                        "
+                    >
+                        Page Name
+                    </label>
+
+                    <input
+                        type="text"
+                        id="createPageName"
+                        maxlength="100"
+                        autocomplete="off"
+                        placeholder="ဥပမာ - EmotioN News"
+                        style="
+                            width:100%;
+                            padding:11px 12px;
+                            border:1px solid #ddd;
+                            border-radius:8px;
+                            outline:none;
+                            background:#fff;
+                        "
+                    >
+
+                </div>
+
+                <div
+                    style="
+                        margin-bottom:10px;
+                        padding:10px 12px;
+                        background:#f3e5f5;
+                        border:1px solid #e1bee7;
+                        border-radius:8px;
+                    "
+                >
+
+                    <div
+                        style="
+                            font-size:12px;
+                            font-weight:bold;
+                            color:#6a1b9a;
+                            margin-bottom:3px;
+                        "
+                    >
+                        🔗 Page URL
+                    </div>
+
+                    <div
+                        style="
+                            font-size:11px;
+                            color:#777;
+                            line-height:1.5;
+                        "
+                    >
+                        Page URL ကို System မှ အလိုအလျောက်ဖန်တီးပေးပါမည်။
+                    </div>
+
+                </div>
+
+                <div style="margin-bottom:10px;">
+
+                    <label
+                        for="createPageBio"
+                        style="
+                            display:block;
+                            font-size:12px;
+                            font-weight:bold;
+                            color:#555;
+                            margin-bottom:5px;
+                        "
+                    >
+                        Page Bio
+                    </label>
+
+                    <textarea
+                        id="createPageBio"
+                        maxlength="1000"
+                        rows="3"
+                        placeholder="ဒီ Page ရဲ့အကြောင်းအကျဉ်းရေးပါ..."
+                        style="
+                            width:100%;
+                            padding:11px 12px;
+                            border:1px solid #ddd;
+                            border-radius:8px;
+                            outline:none;
+                            resize:vertical;
+                            background:#fff;
+                        "
+                    ></textarea>
+
+                </div>
+
+                <div
+                    id="createPageStatus"
+                    class="action-status"
+                    aria-live="polite"
+                    style="
+                        display:none;
+                        margin-bottom:10px;
+                        padding:9px;
+                        border-radius:8px;
+                        background:#f3e5f5;
+                        color:#6a1b9a;
+                        font-size:12px;
+                        text-align:center;
+                    "
+                ></div>
+
+                <button
+                    id="btnCreatePage"
+                    type="button"
+                    data-action="create-page"
+                    data-action-label="Create Page"
+                    aria-busy="false"
+                    style="
+                        width:100%;
+                        padding:12px;
+                        background:var(--purple);
+                        color:#fff;
+                        border:none;
+                        border-radius:8px;
+                        font-size:14px;
+                        font-weight:bold;
+                        cursor:pointer;
+                    "
+                >
+                    ➕ Create Page
+                </button>
+
+            </div>
+
+            <div
+                class="search-container"
+                style="margin-bottom:15px;"
+            >
+
+                <input
+                    type="text"
+                    id="searchInput"
+                    maxlength="80"
+                    autocomplete="off"
+                    inputmode="search"
+                    placeholder="ရှာလိုသည့် Page အမည်ရိုက်ပါ..."
+                    style="
+                        width:100%;
+                        padding:12px;
+                        border-radius:25px;
+                        border:1px solid #ddd;
+                        box-sizing:border-box;
+                    "
+                >
+
+                <div
+                    id="searchResults"
+                    style="margin-top:10px;"
+                ></div>
+
+            </div>
+
+            <div
+                class="card"
+                id="pagePostCard"
+            >
+
+                <div
+                    id="pageBadgeWarning"
+                    style="
+                        display:none;
+                        text-align:center;
+                        padding:15px;
+                        background:#fff3cd;
+                        border-radius:8px;
+                        margin-bottom:12px;
+                        color:#856404;
+                        font-weight:bold;
+                    "
+                    role="alert"
+                >
+                    ⚠️ Page Account ဆောက်ရန် Badge (Crown/Gold/Star) လိုအပ်ပါသည်။
+                </div>
+
+                <textarea
+                    id="pagePostContent"
+                    rows="3"
+                    maxlength="6000"
+                    placeholder="Page အနေဖြင့် ဗဟုသုတများ မျှဝေပါ..."
+                    style="
+                        width:100%;
+                        border-radius:8px;
+                        padding:10px;
+                        border:1px solid #ccc;
+                        resize:none;
+                    "
+                ></textarea>
+
+                <div
+                    class="upload-warning"
+                    style="
+                        font-size:11px;
+                        color:#666;
+                        margin:4px 0;
+                    "
+                >
+                    🇲🇲 ဗီဒီယို သတ်မှတ်ချက်အတိုင်း တင်ပါရန် 🌎
+                </div>
+
+                <div
+                    id="mediaPreviewBoxPage"
+                    class="media-preview"
+                    style="
+                        margin-top:12px;
+                        display:none;
+                        border-radius:8px;
+                        background:#f9f9f9;
+                        padding:8px;
+                    "
+                    aria-live="polite"
+                ></div>
+
+                <div
+                    class="action-buttons"
+                    style="
+                        display:flex;
+                        gap:10px;
+                        margin-top:10px;
+                    "
+                >
+
+                    <input
+                        type="file"
+                        id="mediaInputPage"
+                        accept="image/*,video/*"
+                        multiple
+                        hidden
+                        data-preview-target="mediaPreviewBoxPage"
+                        aria-label="Page ပုံ သို့မဟုတ် ဗီဒီယို ရွေးရန်"
+                    >
+
+                    <label
+                        for="mediaInputPage"
+                        style="
+                            background:#eee;
+                            padding:10px;
+                            border-radius:5px;
+                            cursor:pointer;
+                            flex:1;
+                            text-align:center;
+                            font-weight:bold;
+                        "
+                    >
+                        📷 ပုံ / ဗီဒီယို
+                    </label>
+
+                    <button
+                        id="btnPostPage"
+                        type="button"
+                        data-init-pending="true"
+                        style="
+                            flex:1;
+                            background:var(--purple);
+                            color:white;
+                            border:none;
+                            border-radius:5px;
+                            cursor:pointer;
+                            font-weight:bold;
+                        "
+                    >
+                        တင်မည်
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div
+                id="newsFeedPage"
+                aria-live="polite"
+            >
+
+                <div class="loading-status">
+                    ⏳ Page ပို့စ်များကို ရှာဖွေနေပါသည်...
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ========================================================
+             TAB 4 — LIVE
+             ======================================================== -->
+        <section
+            id="liveTab"
+            class="app-tab"
+            style="display:none;"
+            aria-label="Live"
+        >
+
+            <div class="live-container">
+
+                <video
+                    id="liveVideo"
+                    autoplay
+                    playsinline
+                    muted
+                    preload="none"
+                    aria-label="Live video"
+                ></video>
+
+                <div class="magic-status-overlay">
+
+                    <div class="magic-box">
+
+                        <div
+                            class="box-icon"
+                            aria-hidden="true"
+                        >
+                            🎁
+                        </div>
+
+                        <h2 class="magic-text">
+                            Sorry, Next Version
+                        </h2>
+
+                        <p class="magic-subtext">
+                            ဤ Feature အား နောက် Version တွင် အသုံးပြုနိုင်ပါမည်
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <div class="live-overlay">
+
+                    <div class="live-top-bar">
+
+                        <div
+                            style="
+                                display:flex;
+                                align-items:center;
+                            "
+                        >
+
+                            <span class="live-badge">
+                                LIVE
+                            </span>
+
+                            <span class="viewer-count">
+                                👁️
+                                <span id="viewCount">0</span>
+                            </span>
+
+                        </div>
+
+                        <button
+                            id="btnCloseLive"
+                            class="btn-close-live"
+                            type="button"
+                            data-action="exit-live"
+                            aria-label="Live ပိတ်ရန်"
+                        >
+                            ✕
+                        </button>
+
+                    </div>
+
+                    <div class="live-chat-section">
+
+                        <div id="liveChatMsgs"></div>
+
+                        <div class="live-input-group">
+
+                            <input
+                                type="text"
+                                id="liveMsgIn"
+                                class="live-input"
+                                maxlength="1000"
+                                autocomplete="off"
+                                placeholder="Say something..."
+                            >
+
+                            <button
+                                id="btnSendLive"
+                                class="btn-send-live"
+                                type="button"
+                                data-action="send-live-message"
+                                aria-label="Live message ပို့ရန်"
+                            >
+                                ➤
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ========================================================
+             TAB 5 — CHAT
+             ======================================================== -->
+        <section
+            id="chatTab"
+            class="app-tab"
+            style="display:none;"
+            aria-label="Chat"
+        >
+
+            <div class="chat-shell">
+
+                <header class="chat-header">
+
+                    <div
+                        style="
+                            display:flex;
+                            align-items:center;
+                            min-width:0;
+                        "
+                    >
+
+                        <button
+                            id="btnChatBack"
+                            type="button"
+                            data-action="chat-back"
+                            aria-label="နောက်သို့"
+                            style="
+                                margin-right:15px;
+                                cursor:pointer;
+                                font-size:20px;
+                                background:none;
+                                border:none;
+                                color:white;
+                                padding:0;
+                                flex-shrink:0;
+                            "
+                        >
+                            ←
+                        </button>
+
+                        <b
+                            id="roomName"
+                            style="
+                                overflow:hidden;
+                                text-overflow:ellipsis;
+                                white-space:nowrap;
+                            "
+                        >
+                            Loading Group...
+                        </b>
+
+                    </div>
+
+                    <div
+                        style="
+                            display:flex;
+                            gap:10px;
+                            align-items:center;
+                        "
+                    >
+
+                        <button
+                            id="adminBtn"
+                            type="button"
+                            data-action="admin-chat"
+                            style="
+                                display:none;
+                                background:white;
+                                color:var(--purple);
+                                border:none;
+                                padding:6px 12px;
+                                border-radius:8px;
+                                font-size:11px;
+                                font-weight:bold;
+                            "
+                        >
+                            🛠 Admin
+                        </button>
+
+                    </div>
+
+                </header>
+
+                <div
+                    id="chatBox"
+                    role="log"
+                    aria-live="polite"
+                    aria-relevant="additions"
+                ></div>
+
+                <div class="footer-wrapper">
+
+                    <div class="input-area">
+
+                        <label
+                            for="fileIn"
+                            style="
+                                cursor:pointer;
+                                font-size:22px;
+                                flex-shrink:0;
+                            "
+                            aria-label="Chat image ရွေးရန်"
+                        >
+                            🖼️
+                        </label>
+
+                        <input
+                            type="file"
+                            id="fileIn"
+                            hidden
+                            accept="image/*"
+                            aria-label="Chat image ရွေးရန်"
+                        >
+
+                        <input
+                            type="text"
+                            id="msgIn"
+                            class="input-box"
+                            maxlength="4000"
+                            autocomplete="off"
+                            placeholder="စာရိုက်ပါ..."
+                            aria-label="Chat message"
+                        >
+
+                        <button
+                            id="btnSendMessage"
+                            class="btn-send"
+                            type="button"
+                            data-action="send-message"
+                            aria-label="Message ပို့ရန်"
+                        >
+                            ➤
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ========================================================
+             TAB 6 — NOTIFICATION
+             ======================================================== -->
+        <section
+            id="notiTab"
+            class="app-tab"
+            style="display:none;"
+            aria-label="Notifications"
+        >
+
+            <div class="header-card">
+
+                <h2>
+                    Notifications
+                </h2>
+
+                <p
+                    id="userName"
+                    style="
+                        font-size:13px;
+                        color:#888;
+                    "
+                >
+                    Checking status...
+                </p>
+
+                <button
+                    id="btnTestNotification"
+                    class="btn-test"
+                    type="button"
+                    data-action="test-notification"
+                >
+                    Test Notification
+                </button>
+
+            </div>
+
+            <div class="notif-container">
+
+                <div class="notif-header">
+
+                    <span>
+                        အကြောင်းကြားစာများ
+                    </span>
+
+                    <span
+                        id="unreadCount"
+                        style="
+                            color:var(--purple);
+                            font-size:13px;
+                        "
+                        aria-live="polite"
+                    ></span>
+
+                </div>
+
+                <div
+                    id="notifList"
+                    aria-live="polite"
+                >
+
+                    <p
+                        style="
+                            text-align:center;
+                            color:#999;
+                        "
+                    >
+                        Loading...
+                    </p>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <div
+        id="photoViewerModal"
+        class="photo-viewer-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="ဓာတ်ပုံကြည့်ရှုရန်"
+    >
+
+        <button
+            class="photo-viewer-close"
+            id="closeViewerBtn"
+            type="button"
+            data-action="close-photo-viewer"
+            aria-label="ပိတ်ရန်"
+        >
+            &times;
+        </button>
+
+        <button
+            class="photo-viewer-nav photo-viewer-prev"
+            id="prevSlideBtn"
+            type="button"
+            data-action="photo-prev"
+            aria-label="ယခင်"
+        >
+            &#10094;
+        </button>
+
+        <img
+            id="photoViewerImg"
+            class="photo-viewer-content"
+            alt="ဓာတ်ပုံ"
+            decoding="async"
+        >
+
+        <button
+            class="photo-viewer-nav photo-viewer-next"
+            id="nextSlideBtn"
+            type="button"
+            data-action="photo-next"
+            aria-label="နောက်သို့"
+        >
+            &#10095;
+        </button>
+
+        <div
+            id="photoViewerCounter"
+            class="photo-viewer-counter"
+            aria-live="polite"
+        ></div>
+
+    </div>
+
+    <div
+        id="nameSetupModal"
+        class="modal-auth"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="authModalTitle"
+    >
+
+        <div class="auth-modal-content">
+
+            <button
+                type="button"
+                class="close-modal-btn"
+                id="btnCloseAuthModal"
+                data-action="close-auth-modal"
+                aria-label="ပိတ်ရန်"
+            >
+                &times;
+            </button>
+
+            <h3 id="authModalTitle">
+                ✨ အကောင့်ဝင်ရန် / အကောင့်သစ်ဖွင့်ရန်
+            </h3>
+
+            <form
+                id="authForm"
+                autocomplete="on"
+                novalidate
+            >
+
+                <input
+                    type="hidden"
+                    id="csrf_token"
+                    name="csrf_token"
+                >
+
+                <div class="auth-input-wrapper">
+
+                    <input
+                        type="text"
+                        id="setupUserName"
+                        class="auth-input"
+                        placeholder="အသုံးပြုသူအမည် (အကောင့်သစ်ဖွင့်ရန်အတွက်သာ)"
+                        maxlength="30"
+                        autocomplete="username"
+                    >
+
+                </div>
+
+                <div class="auth-input-wrapper">
+
+                    <input
+                        type="email"
+                        id="setupEmail"
+                        class="auth-input"
+                        placeholder="Login Email"
+                        inputmode="email"
+                        autocomplete="username"
+                        maxlength="320"
+                        required
+                    >
+
+                </div>
+
+                <div class="auth-input-wrapper">
+
+                    <input
+                        type="password"
+                        id="setupPassword"
+                        class="auth-input"
+                        placeholder="စကားဝှက် (အနည်းဆုံး ၈ လုံး)"
+                        maxlength="128"
+                        autocomplete="current-password"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        class="toggle-password"
+                        id="togglePasswordBtn"
+                        data-action="toggle-password"
+                        aria-label="စကားဝှက်ပြရန်/ဝှက်ရန်"
+                    >
+                        👁️
+                    </button>
+
+                </div>
+
+                <div class="auth-button-group">
+
+                    <button
+                        id="signInBtn"
+                        type="button"
+                    >
+                        အကောင့်ဝင်မည်
+                    </button>
+
+                    <button
+                        id="signUpBtn"
+                        type="button"
+                    >
+                        အကောင့်သစ်ဖွင့်မည်
+                    </button>
+
+                </div>
+
+                <div
+                    id="signupLoginEmailBox"
+                    style="display:none;"
+                    role="status"
+                    aria-live="polite"
+                >
+
+                    <div>
+                        သင့် Login Email
+                    </div>
+
+                    <strong id="signupLoginEmail"></strong>
+
+                    <div>
+                        နောက်တစ်ကြိမ် Login ဝင်ရာတွင်
+                        ဒီ Email ကို အပြည့်အစုံအသုံးပြုပါ။
+                    </div>
+
+                </div>
+
+            </form>
+
+            <div class="auth-warning-text">
+
+                ⚠️ Login Email ကို အပြည့်အစုံ
+                ဖြည့်သွင်းပါ။<br>
+
+                Signup တွင် Display Name နှင့်
+                စကားဝှက်သာ လိုအပ်ပါသည်။ Password ကို
+              စာလုံးအကြီး၊ အသေး၊ ဂဏန်း၊ @#$& အစုံပါအောင် အနည်းဆုံး ၈ လုံးထည့်ရပါမည်။
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <nav
+        class="bottom-nav"
+        role="navigation"
+        aria-label="Main navigation"
+    >
+
+        <a
+            href="#"
+            data-target="profileTab"
+            class="nav-item"
+            aria-label="ကိုယ်ရေး"
+        >
+            <span
+                class="nav-icon"
+                aria-hidden="true"
+            >
+                👤
+            </span>
+            <span>profile</span>
+        </a>
+
+        <a
+            href="#"
+            data-target="pageTab"
+            class="nav-item"
+            aria-label="စာမျက်နှာ"
+        >
+            <span
+                class="nav-icon"
+                aria-hidden="true"
+            >
+                📝
+            </span>
+            <span>page</span>
+        </a>
+
+        <a
+            href="#"
+            data-target="chatTab"
+            class="nav-item"
+            aria-label="Chat"
+        >
+            <span
+                class="nav-icon"
+                aria-hidden="true"
+            >
+                💬
+            </span>
+            <span>Chat</span>
+        </a>
+
+        <a
+            href="#"
+            data-target="feedTab"
+            class="nav-item"
+            aria-label="Feed"
+        >
+            <span
+                class="nav-icon"
+                aria-hidden="true"
+            >
+                🏠
+            </span>
+            <span>Feed</span>
+        </a>
+
+        <a
+            href="#"
+            data-target="liveTab"
+            class="nav-item"
+            aria-label="Live"
+        >
+            <span
+                class="nav-icon"
+                aria-hidden="true"
+            >
+                📽️
+            </span>
+            <span>Live</span>
+        </a>
+
+    </nav>
+
+    <div
+        id="uploadProgressWrapper"
+        role="region"
+        aria-live="polite"
+        aria-atomic="true"
+        style="
+            display:none;
+            position:fixed;
+            bottom:70px;
+            left:50%;
+            transform:translateX(-50%);
+            width:90%;
+            max-width:400px;
+            background:white;
+            padding:12px;
+            border-radius:10px;
+            box-shadow:0 4px 15px rgba(0,0,0,0.2);
+            z-index:9999;
+        "
+    >
+
+        <div
+            class="progress-header"
+            style="
+                display:flex;
+                justify-content:space-between;
+                margin-bottom:5px;
+            "
+        >
+
+            <span
+                class="status-text"
+                id="uploadStatusText"
+                style="
+                    font-size:12px;
+                    font-weight:bold;
+                    color:var(--purple);
+                "
+            >
+                🔐 Upload ပြင်ဆင်နေပါသည်...
+            </span>
+
+            <button
+                class="cancel-btn"
+                id="uploadCancelBtn"
+                type="button"
+                aria-label="Upload ပယ်ဖျက်ရန်"
+                style="
+                    border:none;
+                    background:none;
+                    cursor:pointer;
+                "
+            >
+                ✕
+            </button>
+
+        </div>
+
+        <div
+            class="progress-track"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            style="
+                background:#e0e0e0;
+                height:8px;
+                border-radius:4px;
+                overflow:hidden;
+            "
+        >
+
+            <div
+                class="progress-bar"
+                id="uploadProgressBar"
+                style="
+                    background:var(--purple);
+                    width:0%;
+                    height:100%;
+                    transition:width 0.2s;
+                "
+            ></div>
+
+        </div>
+
+        <div
+            class="progress-detail"
+            id="uploadDetailText"
+            style="
+                font-size:11px;
+                text-align:right;
+                margin-top:4px;
+                color:#666;
+            "
+        >
+            0%
+        </div>
+
+    </div>
+
+    <script
+        src="js/config.js"
+        defer
+    ></script>
+
+    <script
+        src="js/upload.js"
+        defer
+    ></script>
+
+    
+    <script
+        src="js/auth.js"
+        defer
+    ></script>
+
+    <script
+        src="js/reaction.js?v=20260924-01"
+        defer
+    ></script>
+
+    <script
+        src="js/comment.js"
+        defer
+    ></script>
+
+    <script
+        src="js/feed.js"
+        defer
+    ></script>
+
+    <script
+        src="js/profile.js"
+        defer
+    ></script>
+
+    <script
+        src="js/page.js"
+        defer
+    ></script>
+
+    <script
+        src="js/chat.js"
+        defer
+    ></script>
+
+    <script
+        src="js/noti.js"
+        defer
+    ></script>
+
+    <script
+        src="js/spa.js"
+        defer
+    ></script>
+
+</body>
+</html>
