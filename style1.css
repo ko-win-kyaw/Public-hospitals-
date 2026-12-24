@@ -2845,3 +2845,38 @@ label:focus-visible {
 #emotionSupportTools > .emotion-support-btn[hidden] {
     display: none !important;
 }
+.auth-support-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 8px;
+    text-decoration: none !important;
+    border-bottom: 1px solid #eee;
+}
+
+.auth-support-logo {
+    width: 54px;
+    height: 54px;
+    object-fit: contain;
+    border-radius: 12px;
+    flex-shrink: 0;
+}
+
+.auth-support-text {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.auth-support-text strong {
+    font-size: 16px;
+    color: #333;
+}
+
+.auth-support-text span {
+    font-size: 15px;
+    font-weight: 700;
+    color: #d92d20;
+}
