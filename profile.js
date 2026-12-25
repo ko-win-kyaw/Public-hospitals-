@@ -1801,7 +1801,7 @@ if (deleteBtn) {
                 data: postsData,
                 error: postsError
             } = await client.rpc(
-                'get_profile_posts_with_reactions',
+                'get_profile_posts_with_reactions_v2',
                 {
                     p_limit: pageSize,
                     p_profile_user_id: targetUid,
