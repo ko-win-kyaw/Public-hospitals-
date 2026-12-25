@@ -3282,6 +3282,68 @@ window.togglePinPost = async function(postId) {
     }
     window.renderPostMedia = renderPostMedia;
 
+    function renderFeedImageCaptions(post, mediaElement) {
+    if (
+        !post ||
+        !Array.isArray(post.image_captions) ||
+        !Array.isArray(post.media_urls) ||
+        !mediaElement
+    ) return;
+
+    const mediaContainer = mediaElement.querySelector(
+        '.post-media-container'
+    );
+
+    if (!mediaContainer) return;
+
+    Array.from(mediaContainer.children).forEach((wrapper, index) => {
+        const caption = post.image_captions[index];
+
+        if (
+            typeof caption !== 'string' ||
+            !caption.trim() ||
+            !wrapper.querySelector('img')
+        ) return;
+
+        const box = document.createElement('div');
+        box.className = 'page-image-caption';
+        box.style.cssText =
+            'padding:8px 9px;background:#fff;color:#333;' +
+            'font-size:13px;line-height:1.6;' +
+            'overflow-wrap:anywhere;white-space:pre-wrap;';
+
+        const text = document.createElement('div');
+        text.textContent = caption;
+        text.style.cssText = 'max-height:4.8em;overflow:hidden;';
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'See more';
+        button.style.cssText =
+            'display:block;margin-top:4px;padding:0;border:0;' +
+            'background:transparent;color:#1877f2;' +
+            'font-size:12px;font-weight:600;cursor:pointer;';
+
+        let expanded = false;
+
+        button.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            expanded = !expanded;
+            text.style.maxHeight = expanded ? 'none' : '4.8em';
+            button.textContent = expanded ? 'See less' : 'See more';
+        });
+
+        box.appendChild(text);
+        box.appendChild(button);
+        wrapper.style.display = 'flex';
+        wrapper.style.flexDirection = 'column';
+        wrapper.style.overflow = 'visible';
+        wrapper.appendChild(box);
+    });
+}
+    
     function createPostElement(post) {
         const container = document.createElement('div');
         container.className = 'post-card';
@@ -3693,10 +3755,11 @@ window.togglePinPost = async function(postId) {
         }
 
         const mediaElement = renderPostMedia(post);
-        if (mediaElement && mediaElement.childNodes.length > 0) {
-            container.appendChild(mediaElement);
-        }
-
+if (mediaElement && mediaElement.childNodes.length > 0) {
+    renderFeedImageCaptions(post, mediaElement);
+    container.appendChild(mediaElement);
+}
+        
         // ============================================================
         // ✅ FIX: STATS section — Added .post-view-count element
         //
