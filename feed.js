@@ -283,7 +283,7 @@ async function fetchPosts(limit = 10, offset = 0) {
             data,
             error
         } = await window.supabaseClient.rpc(
-        'get_feed_posts_with_source',
+        'get_feed_posts_with_source_v2',
             {
                 p_user_id: userId,
                 p_limit: limit,
@@ -875,7 +875,7 @@ async function loadNotificationPost(postId, postType = null) {
 
     try {
         const { data, error } = await client.rpc(
-            'get_notification_post_with_reactions',
+            'get_notification_post_with_reactions_v2',
             {
                 p_post_id: postId,
                 p_post_type: postType
@@ -3991,7 +3991,7 @@ if (mediaElement && mediaElement.childNodes.length > 0) {
         
         // 1. Fetch exactly one feed post.
         const { data, error } = await window.supabaseClient.rpc(
-            'get_feed_post_with_source',
+            'get_feed_post_with_source_v2',
             {
                 p_post_id: postId,
                 
