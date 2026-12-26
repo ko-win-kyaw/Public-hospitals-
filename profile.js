@@ -1861,7 +1861,7 @@ if (deleteBtn) {
                     ? state.viewingUserData
                     : await getProfileAuthorData(targetUid);
 
-            const normalizedPosts =
+            let normalizedPosts =
                 ownPosts.map(post => {
                     const isShared =
                         isValidUUID(post?.source_post_id);
@@ -1882,6 +1882,19 @@ if (deleteBtn) {
                      */
                     return {
                         ...post,
+
+                                    // =========================================================
+            // ATTACH ROOT POST IDENTITY
+            // =========================================================
+            if (
+                typeof window.attachPostTreeRoots ===
+                'function'
+            ) {
+                normalizedPosts =
+                    await window.attachPostTreeRoots(
+                        normalizedPosts
+                    );
+            }
 
                         // =============================================
                         // AUTHOR = PROFILE OWNER / SHARER
