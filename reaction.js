@@ -591,6 +591,109 @@
     }
 
 
+        // ------------------------------------------------------------
+    // APPLY REACTION TO ALL CARDS IN THE SAME ROOT POST TREE
+    // ------------------------------------------------------------
+
+    function applyReactionUIToRootCards(
+        sourceContainer,
+        postId,
+        reactionType,
+        likeCount,
+        hahaCount,
+        fallbackElements
+    ) {
+        const rootId =
+            sourceContainer?.dataset?.engagementRootId;
+
+        const rootType =
+            sourceContainer?.dataset?.engagementRootType;
+
+        // No root metadata: preserve original single-card behavior.
+        if (!rootId || !rootType) {
+            applyReactionUI(
+                postId,
+                reactionType,
+                fallbackElements.likeBtn,
+                fallbackElements.hahaBtn,
+                fallbackElements.likeSpan,
+                fallbackElements.hahaSpan,
+                likeCount,
+                hahaCount
+            );
+
+            return;
+        }
+
+        const matchingCards = Array.from(
+            document.querySelectorAll('.post-card')
+        ).filter(card =>
+            card.dataset.engagementRootId === rootId &&
+            card.dataset.engagementRootType === rootType
+        );
+
+        // If no matching card is found, update the clicked card.
+        if (matchingCards.length === 0) {
+            applyReactionUI(
+                postId,
+                reactionType,
+                fallbackElements.likeBtn,
+                fallbackElements.hahaBtn,
+                fallbackElements.likeSpan,
+                fallbackElements.hahaSpan,
+                likeCount,
+                hahaCount
+            );
+
+            return;
+        }
+
+        matchingCards.forEach(card => {
+            const cardPostId =
+                card.dataset.postId;
+
+            if (!cardPostId) return;
+
+            const cardLikeBtn =
+                findReactionButton(
+                    cardPostId,
+                    'like',
+                    card
+                );
+
+            const cardHahaBtn =
+                findReactionButton(
+                    cardPostId,
+                    'haha',
+                    card
+                );
+
+            const cardLikeSpan =
+                findReactionCount(
+                    cardPostId,
+                    'like',
+                    card
+                );
+
+            const cardHahaSpan =
+                findReactionCount(
+                    cardPostId,
+                    'haha',
+                    card
+                );
+
+            applyReactionUI(
+                cardPostId,
+                reactionType,
+                cardLikeBtn,
+                cardHahaBtn,
+                cardLikeSpan,
+                cardHahaSpan,
+                likeCount,
+                hahaCount
+            );
+        });
+    }
     // ------------------------------------------------------------
     // OPTIMISTIC UI
     // ------------------------------------------------------------
@@ -1148,15 +1251,19 @@
             // Final UI synchronization
             // ----------------------------------------------------
 
-            applyReactionUI(
+            
+                        applyReactionUIToRootCards(
+                container,
                 postId,
                 finalReactionType,
-                likeBtn,
-                hahaBtn,
-                likeSpan,
-                hahaSpan,
                 finalLikeCount,
-                finalHahaCount
+                finalHahaCount,
+                {
+                    likeBtn,
+                    hahaBtn,
+                    likeSpan,
+                    hahaSpan
+                }
             );
 
             return {
