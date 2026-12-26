@@ -457,13 +457,22 @@ async function fetchPosts(limit = 10, offset = 0) {
             }
         }
 
-        // -----------------------------------------
+        
+
+                // -----------------------------------------
         // NORMALIZE
         // -----------------------------------------
-        return rpcPosts
+        const normalizedPosts = rpcPosts
             .map(post => mapPostData(post))
             .filter(Boolean);
 
+        // -----------------------------------------
+        // ATTACH ROOT POST IDENTITY
+        // -----------------------------------------
+        return await attachPostTreeRoots(
+            normalizedPosts,
+            window.supabaseClient
+        );
     } catch (err) {
 
         console.error(
@@ -645,14 +654,23 @@ async function fetchPageFeed(
             }
         }
 
-        /* --------------------------------------------------------
+        
+                /* --------------------------------------------------------
          * Canonical post normalization
          * -------------------------------------------------------- */
-        return rpcPosts
+        const normalizedPosts = rpcPosts
             .map(post =>
                 mapPostData(post)
             )
             .filter(Boolean);
+
+        /* --------------------------------------------------------
+         * Attach Root Post Identity
+         * -------------------------------------------------------- */
+        return await attachPostTreeRoots(
+            normalizedPosts,
+            client
+        );
 
     } catch (err) {
         console.error(
