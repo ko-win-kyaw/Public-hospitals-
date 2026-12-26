@@ -247,7 +247,77 @@ function mapPostData(p) {
             authorIsSeniorAdmin
     };
 }
+async function attachPostTreeRoots(
+    posts,
+    client = window.supabaseClient
+) {
+    if (!Array.isArray(posts) || posts.length === 0) {
+        return posts;
+    }
 
+    if (!client) {
+        return posts;
+    }
+
+    const postIds = [
+        ...new Set(
+            posts
+                .filter(post =>
+                    post?.id &&
+                    isValidUUID(post.id)
+                )
+                .map(post => post.id)
+        )
+    ];
+
+    if (postIds.length === 0) {
+        return posts;
+    }
+
+    try {
+        const { data, error } = await client.rpc(
+            'get_post_tree_root_map',
+            { p_post_ids: postIds }
+        );
+
+        if (error) {
+            console.warn(
+                '[ROOT MAP] Lookup failed:',
+                error
+            );
+            return posts;
+        }
+
+        const rootMap = new Map();
+
+        (Array.isArray(data) ? data : []).forEach(row => {
+            rootMap.set(
+                `${row.post_id}:${row.post_type}`,
+                row
+            );
+        });
+
+        return posts.map(post => {
+            const root = rootMap.get(
+                `${post.id}:${post.post_type}`
+            );
+
+            return root
+                ? {
+                    ...post,
+                    engagement_root_id: root.root_post_id,
+                    engagement_root_type: root.root_post_type
+                }
+                : post;
+        });
+
+    } catch (error) {
+        console.warn('[ROOT MAP] Unexpected error:', error);
+        return posts;
+    }
+}
+
+window.attachPostTreeRoots = attachPostTreeRoots;
 // ============================================================
 // ✅ DATA FETCHING ENGINE (Secure RPC Only)
 // ============================================================
