@@ -3352,6 +3352,10 @@ window.togglePinPost = async function(postId) {
         container.dataset.postId = post.id;
         container.dataset.postType = post.post_type || 'feed';
 
+        if (post.source_post_id) {
+    container.dataset.sourcePostId =
+        String(post.source_post_id);
+}
         const header = document.createElement('div');
         header.className = 'post-header';
         header.style.cssText = 'display:flex; justify-content:space-between; align-items:flex-start; position:relative; padding-right:56px; margin-bottom:10px;';
