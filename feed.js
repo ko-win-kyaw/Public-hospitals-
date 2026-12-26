@@ -3422,6 +3422,18 @@ window.togglePinPost = async function(postId) {
         container.dataset.postId = post.id;
         container.dataset.postType = post.post_type || 'feed';
 
+                // Root post identity for unified reactions
+        if (
+            post.engagement_root_id &&
+            post.engagement_root_type
+        ) {
+            container.dataset.engagementRootId =
+                post.engagement_root_id;
+
+            container.dataset.engagementRootType =
+                post.engagement_root_type;
+        }
+        
         if (post.source_post_id) {
     container.dataset.sourcePostId =
         String(post.source_post_id);
