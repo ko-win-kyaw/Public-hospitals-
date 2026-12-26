@@ -1055,75 +1055,93 @@
 
             // ----------------------------------------------------
             // Database action succeeded.
-            // Keep optimistic UI while refreshing boosted counts.
+            // Use canonical counts returned by react_to_post.
             // ----------------------------------------------------
 
-            let finalLikeCount = optimistic.likes;
-            let finalHahaCount = optimistic.hahas;
+            let finalLikeCount =
+                extractCount(rpcResponse.like_count) ??
+                optimistic.likes;
+
+            let finalHahaCount =
+                extractCount(rpcResponse.haha_count) ??
+                optimistic.hahas;
 
             let finalReactionType =
-                extractReactionType(rpcResponse.reaction_type);
-
-            try {
-                const {
-                    data: refreshedData,
-                    error: refreshError
-                } = await window.supabaseClient.rpc(
-                    'get_feed_post_with_reactions',
-                    {
-                        p_post_id: postId,
-                        p_user_id: activeUserId
-                    }
+                extractReactionType(
+                    rpcResponse.reaction_type
                 );
 
-                if (refreshError) {
-                    throw refreshError;
-                }
+            // ----------------------------------------------------
+            // Refresh Feed only.
+            //
+            // Feed refresh includes enabled engagement boosts.
+            // Page/Profile use canonical counts from react_to_post.
+            // ----------------------------------------------------
 
-                const refreshedPost =
-                    normalizeRpcResponse(refreshedData);
+            const postType = String(
+                container?.dataset?.postType || ''
+            ).toLowerCase();
 
-                if (!refreshedPost) {
-                    throw new Error(
-                        'Feed post refresh returned no data'
+            if (postType === 'feed') {
+                try {
+                    const {
+                        data: refreshedData,
+                        error: refreshError
+                    } = await window.supabaseClient.rpc(
+                        'get_feed_post_with_reactions',
+                        {
+                            p_post_id: postId,
+                            p_user_id: activeUserId
+                        }
+                    );
+
+                    if (refreshError) {
+                        throw refreshError;
+                    }
+
+                    const refreshedPost =
+                        normalizeRpcResponse(refreshedData);
+
+                    if (!refreshedPost) {
+                        throw new Error(
+                            'Feed post refresh returned no data'
+                        );
+                    }
+
+                    const refreshedLikes =
+                        extractCount(refreshedPost.like_count);
+
+                    const refreshedHahas =
+                        extractCount(refreshedPost.haha_count);
+
+                    if (refreshedLikes !== null) {
+                        finalLikeCount = refreshedLikes;
+                    }
+
+                    if (refreshedHahas !== null) {
+                        finalHahaCount = refreshedHahas;
+                    }
+
+                    if (
+                        Object.prototype.hasOwnProperty.call(
+                            refreshedPost,
+                            'user_reaction_type'
+                        )
+                    ) {
+                        finalReactionType =
+                            extractReactionType(
+                                refreshedPost.user_reaction_type
+                            );
+                    }
+
+                } catch (refreshError) {
+                    // Reaction already succeeded.
+                    // Keep the canonical RPC counts.
+                    console.warn(
+                        'Feed reaction count refresh failed:',
+                        refreshError
                     );
                 }
-
-                const refreshedLikes =
-                    extractCount(refreshedPost.like_count);
-
-                const refreshedHahas =
-                    extractCount(refreshedPost.haha_count);
-
-                if (refreshedLikes !== null) {
-                    finalLikeCount = refreshedLikes;
-                }
-
-                if (refreshedHahas !== null) {
-                    finalHahaCount = refreshedHahas;
-                }
-
-                if (
-                    Object.prototype.hasOwnProperty.call(
-                        refreshedPost,
-                        'user_reaction_type'
-                    )
-                ) {
-                    finalReactionType =
-                        extractReactionType(
-                            refreshedPost.user_reaction_type
-                        );
-                }
-
-            } catch (refreshError) {
-
-                // Reaction already succeeded.
-                // Do not roll back because only the refresh failed.
-
-                console.warn(
-                    'Boosted reaction count refresh failed:',
-                    refreshError
-                );
             }
 
             // ----------------------------------------------------
