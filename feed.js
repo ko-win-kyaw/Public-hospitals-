@@ -3660,6 +3660,70 @@ function renderPostTextBlock(contentDiv, rawContent) {
 }
 
     
+// ================================================================
+// POST TEXT RENDERER — Expand / Collapse
+// ================================================================
+function renderPostTextBlock(contentDiv, rawContent) {
+    const fullText = String(rawContent ?? '');
+    const chars = Array.from(fullText);
+
+    contentDiv.replaceChildren();
+    contentDiv.className = 'post-content';
+    contentDiv.style.setProperty('font-size', '16px', 'important');
+    contentDiv.style.setProperty('line-height', '1.6', 'important');
+
+    if (!fullText) {
+        contentDiv.hidden = true;
+        return;
+    }
+
+    contentDiv.hidden = false;
+
+    const previewLimit = 250;
+    const isLong = chars.length > previewLimit;
+    let expanded = false;
+
+    const textNode = document.createElement('span');
+    textNode.style.cssText =
+        'white-space:pre-wrap;overflow-wrap:anywhere;';
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.style.cssText =
+        'display:block;margin-top:5px;padding:0;border:0;' +
+        'background:transparent;color:#1877f2;' +
+        'font-size:13px;font-weight:600;cursor:pointer;';
+
+    function updateText() {
+        textNode.textContent =
+            isLong && !expanded
+                ? chars.slice(0, previewLimit).join('') + '…'
+                : fullText;
+
+        if (isLong) {
+            button.textContent = expanded
+                ? 'လျှော့ပြရန်'
+                : 'ဆက်ဖတ်ရန်';
+        }
+    }
+
+    updateText();
+    contentDiv.appendChild(textNode);
+
+    if (isLong) {
+        button.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            expanded = !expanded;
+            updateText();
+        });
+
+        contentDiv.appendChild(button);
+    }
+}
+
+    
     function createPostElement(post) {
         const container = document.createElement('div');
         container.className = 'post-card';
