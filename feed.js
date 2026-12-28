@@ -685,10 +685,117 @@ async function fetchPageFeed(
 window.fetchPageFeed =
     fetchPageFeed;
 
-async function loadFeedPosts(refresh = false, options = {}) {
+
+// ================================================================
+// FEED POST SEARCH
+// ================================================================
+let _feedSearchQuery = '';
+
+function normalizeFeedSearchText(value) {
+    return String(value ?? '')
+        .normalize('NFKC')
+        .toLocaleLowerCase();
+}
+
+function applyFeedPostSearch() {
     const feed = document.getElementById('newsFeed');
+    const status = document.getElementById('feedPostSearchStatus');
+
     if (!feed) return;
 
+    const query = normalizeFeedSearchText(_feedSearchQuery.trim());
+    const cards = Array.from(feed.querySelectorAll('.post-card'));
+    let visibleCount = 0;
+
+    cards.forEach(card => {
+        const text = card.dataset.searchText || '';
+        const matches = !query ||
+            normalizeFeedSearchText(text).includes(query);
+
+        card.hidden = !matches;
+
+        if (matches) visibleCount++;
+    });
+
+    if (status) {
+        if (!query) {
+            status.textContent = '';
+        } else if (visibleCount === 0) {
+            status.textContent =
+                'မတွေ့ပါ။ လက်ရှိ Load ဖြစ်ထားသော Post များကိုသာ ရှာဖွေထားပါသည်။';
+        } else {
+            status.textContent =
+                `${visibleCount} ခု တွေ့ရှိသည် (လက်ရှိ Load ဖြစ်ထားသော Post များ)`;
+        }
+    }
+}
+
+function ensureFeedPostSearchBar() {
+    const feed = document.getElementById('newsFeed');
+
+    if (!feed || !feed.parentNode) return;
+
+    if (document.getElementById('feedPostSearchBar')) return;
+
+    const wrapper = document.createElement('div');
+    wrapper.id = 'feedPostSearchBar';
+    wrapper.style.cssText =
+        'box-sizing:border-box;width:100%;margin:0 0 12px;padding:10px;' +
+        'background:var(--card-bg,#fff);border:1px solid rgba(128,128,128,.25);' +
+        'border-radius:12px;';
+
+    const row = document.createElement('div');
+    row.style.cssText =
+        'display:flex;align-items:center;gap:8px;width:100%;';
+
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.placeholder = '🔎 လက်ရှိ Feed ထဲက Post များ ရှာရန်...';
+    input.setAttribute('aria-label', 'Feed Post များ ရှာရန်');
+    input.autocomplete = 'off';
+    input.style.cssText =
+        'box-sizing:border-box;flex:1;min-width:0;height:42px;padding:0 12px;' +
+        'border:1px solid #cbd5e1;border-radius:9px;background:transparent;' +
+        'color:inherit;font-size:15px;';
+
+    const clearButton = document.createElement('button');
+    clearButton.type = 'button';
+    clearButton.textContent = 'ရှင်းရန်';
+    clearButton.style.cssText =
+        'height:42px;padding:0 12px;border:0;border-radius:9px;' +
+        'background:#64748b;color:#fff;font-size:13px;font-weight:600;';
+
+    const status = document.createElement('div');
+    status.id = 'feedPostSearchStatus';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    status.style.cssText =
+        'margin-top:6px;font-size:12px;color:#64748b;';
+
+    input.addEventListener('input', () => {
+        _feedSearchQuery = input.value;
+        applyFeedPostSearch();
+    });
+
+    clearButton.addEventListener('click', () => {
+        input.value = '';
+        _feedSearchQuery = '';
+        applyFeedPostSearch();
+        input.focus();
+    });
+
+    row.append(input, clearButton);
+    wrapper.append(row, status);
+
+    feed.parentNode.insertBefore(wrapper, feed);
+}
+
+async function loadFeedPosts(refresh = false, options = {}) {
+    
+    const feed = document.getElementById('newsFeed');
+if (!feed) return;
+
+ensureFeedPostSearchBar();
     if (window._isFeedLoading && window._feedLoadPromise) {
         return window._feedLoadPromise;
     }
