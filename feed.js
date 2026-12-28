@@ -1756,6 +1756,172 @@ window.togglePinPost = async function(postId) {
     }
 };
 
+    
+window.editPostText = function(post, card) {
+    if (!post || !card || card.dataset.editingText === 'true') {
+        return;
+    }
+
+    const state = window._state || {};
+    const uploadUser = window._uploadState?.currentUserData || {};
+    const currentUserId =
+        state.currentUserId ||
+        state.currentUserData?.id ||
+        uploadUser.id ||
+        null;
+
+    // Owner only
+    if (!currentUserId || currentUserId !== post.user_id) {
+        _toast('ကိုယ့် Post ကိုသာ ပြင်ဆင်နိုင်ပါတယ်။', 'error');
+        return;
+    }
+
+    if (
+        !window.supabaseClient ||
+        !isValidUUID(post.id) ||
+        !['feed', 'profile', 'page'].includes(post.post_type)
+    ) {
+        _toast('Post အချက်အလက် မမှန်ကန်ပါ။', 'error');
+        return;
+    }
+
+    card.dataset.editingText = 'true';
+
+    const oldContent = String(post.content ?? '');
+    const contentDiv = card.querySelector('.post-content');
+
+    if (contentDiv) {
+        contentDiv.hidden = true;
+    }
+
+    const editor = document.createElement('div');
+    editor.className = 'post-content-editor';
+    editor.style.cssText =
+        'margin:8px 0;padding:10px;border:1px solid #ddd;' +
+        'border-radius:10px;background:#fff;';
+
+    const textarea = document.createElement('textarea');
+    textarea.value = oldContent;
+    textarea.rows = 5;
+    textarea.style.cssText =
+        'width:100%;box-sizing:border-box;padding:10px;' +
+        'border:1px solid #ccc;border-radius:8px;' +
+        'font-size:15px;line-height:1.6;resize:vertical;';
+
+    const actions = document.createElement('div');
+    actions.style.cssText =
+        'display:flex;justify-content:flex-end;gap:8px;margin-top:8px;';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.textContent = 'မလုပ်တော့ပါ';
+    cancelBtn.style.cssText =
+        'padding:8px 12px;border:1px solid #ccc;' +
+        'border-radius:8px;background:#fff;';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.textContent = 'သိမ်းမည်';
+    saveBtn.style.cssText =
+        'padding:8px 14px;border:0;border-radius:8px;' +
+        'background:#800080;color:#fff;font-weight:600;';
+
+    actions.appendChild(cancelBtn);
+    actions.appendChild(saveBtn);
+    editor.appendChild(textarea);
+    editor.appendChild(actions);
+
+    const mediaWrapper = card.querySelector('.post-media-wrapper');
+    const stats = card.querySelector('.post-stats');
+
+    card.insertBefore(
+        editor,
+        contentDiv || mediaWrapper || stats || null
+    );
+
+    cancelBtn.onclick = () => {
+        editor.remove();
+
+        if (contentDiv) {
+            contentDiv.hidden = false;
+        }
+
+        card.dataset.editingText = 'false';
+    };
+
+    saveBtn.onclick = async () => {
+        if (saveBtn.disabled) return;
+
+        const newContent = textarea.value;
+
+        if (newContent === oldContent) {
+            cancelBtn.click();
+            return;
+        }
+
+        saveBtn.disabled = true;
+        cancelBtn.disabled = true;
+        saveBtn.textContent = 'သိမ်းဆည်းနေသည်...';
+
+        try {
+            const { data, error } = await window.supabaseClient
+                .from('posts')
+                .update({
+                    content: newContent
+                })
+                .eq('id', post.id)
+                .eq('post_type', post.post_type)
+                .eq('user_id', currentUserId)
+                .select('id')
+                .maybeSingle();
+
+            if (error) throw error;
+
+            if (!data) {
+                throw new Error(
+                    'Post ကို ပြင်ဆင်ခွင့်မရှိပါ သို့မဟုတ် Post မတွေ့ပါ။'
+                );
+            }
+
+            // Update existing post object only
+            post.content = newContent;
+
+            let targetContent = contentDiv;
+
+            if (!targetContent && newContent) {
+                targetContent = document.createElement('div');
+                targetContent.className = 'post-content';
+                card.insertBefore(targetContent, editor);
+            }
+
+            if (targetContent) {
+                renderPostTextBlock(targetContent, newContent);
+
+                if (!newContent) {
+                    targetContent.remove();
+                }
+            }
+
+            editor.remove();
+            card.dataset.editingText = 'false';
+
+            _toast('စာသား ပြင်ဆင်ပြီးပါပြီ။', 'success');
+
+        } catch (error) {
+            console.error('Edit post text error:', error);
+
+            _toast(
+                error?.message || 'စာသားပြင်ဆင်၍ မရပါ။',
+                'error'
+            );
+
+            saveBtn.disabled = false;
+            cancelBtn.disabled = false;
+            saveBtn.textContent = 'ထပ်သိမ်းမည်';
+        }
+    };
+};
+
     // ============================================================
     // ✅ FIX: deletePost — /api/delete-video Server Endpoint ကိုသုံး
     //
@@ -3431,6 +3597,68 @@ window.togglePinPost = async function(postId) {
         wrapper.appendChild(box);
     });
 }
+
+    
+function renderPostTextBlock(contentDiv, rawContent) {
+    const fullText = String(rawContent ?? '');
+    const chars = Array.from(fullText);
+
+    contentDiv.replaceChildren();
+    contentDiv.className = 'post-content';
+    contentDiv.style.setProperty('font-size', '16px', 'important');
+    contentDiv.style.setProperty('line-height', '1.6', 'important');
+
+    if (!fullText) {
+        contentDiv.hidden = true;
+        return;
+    }
+
+    contentDiv.hidden = false;
+
+    const previewLimit = 250;
+    const isLong = chars.length > previewLimit;
+    let expanded = false;
+
+    const textNode = document.createElement('span');
+    textNode.style.cssText =
+        'white-space:pre-wrap;overflow-wrap:anywhere;';
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.style.cssText =
+        'display:block;margin-top:5px;padding:0;border:0;' +
+        'background:transparent;color:#1877f2;' +
+        'font-size:13px;font-weight:600;cursor:pointer;';
+
+    function updateText() {
+        textNode.textContent =
+            isLong && !expanded
+                ? chars.slice(0, previewLimit).join('') + '…'
+                : fullText;
+
+        if (isLong) {
+            button.textContent = expanded
+                ? 'လျှော့ပြရန်'
+                : 'ဆက်ဖတ်ရန်';
+        }
+    }
+
+    updateText();
+    contentDiv.appendChild(textNode);
+
+    if (isLong) {
+        button.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            expanded = !expanded;
+            updateText();
+        });
+
+        contentDiv.appendChild(button);
+    }
+}
+
     
     function createPostElement(post) {
         const container = document.createElement('div');
@@ -3718,6 +3946,26 @@ window.togglePinPost = async function(postId) {
                 menuWrap.appendChild(pinBtn);
             }
 
+            
+if (isOwner) {
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.style.cssText =
+        'background:none;border:none;cursor:pointer;' +
+        'font-size:14px;padding:2px;';
+    editBtn.title = 'Edit Post';
+    editBtn.textContent = '✏️';
+
+    editBtn.onclick = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        window.editPostText(post, container);
+    };
+
+    menuWrap.appendChild(editBtn);
+}
+
+
             if (isAdmin || isOwner) {
                 const delBtn = document.createElement('button');
                 delBtn.type = 'button';
@@ -3849,14 +4097,12 @@ window.togglePinPost = async function(postId) {
             container.appendChild(sourceRow);
         }
 
-        if (post.content) {
-            const contentDiv = document.createElement('div');
-            contentDiv.className = 'post-content';
-            contentDiv.textContent = post.content;
-                contentDiv.style.setProperty('font-size', '16px', 'important');
-    contentDiv.style.setProperty('line-height', '1.6', 'important');
-            container.appendChild(contentDiv);
-        }
+if (post.content) {
+    const contentDiv = document.createElement('div');
+    renderPostTextBlock(contentDiv, post.content);
+    container.appendChild(contentDiv);
+}
+
 
         const mediaElement = renderPostMedia(post);
 if (mediaElement && mediaElement.childNodes.length > 0) {
