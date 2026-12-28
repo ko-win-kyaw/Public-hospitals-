@@ -997,6 +997,7 @@ ensureFeedPostSearchBar();
             // ============================================================
             feed.appendChild(fragment);
 
+            applyFeedPostSearch();
             // ============================================================
             // INFINITE SCROLL
             // ============================================================
@@ -3775,6 +3776,7 @@ function renderPostTextBlock(contentDiv, rawContent) {
         container.dataset.postId = post.id;
         container.dataset.postType = post.post_type || 'feed';
 
+        container.dataset.searchText = String(post.content || '');
                 // Root post identity for unified reactions
         if (
             post.engagement_root_id &&
