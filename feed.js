@@ -1797,6 +1797,7 @@ window.loadNotificationPost = loadNotificationPost;
     async function toggleFollowStatus(currentUserId, targetUserId, isCurrentlyFollowing = false, buttonElement = null) {
         if (!currentUserId || !targetUserId || currentUserId === targetUserId || !isValidUUID(currentUserId) || !isValidUUID(targetUserId)) return;
 
+        const btn = buttonElement && buttonElement.nodeType === 1 ? buttonElement : null;
         // Confirm every Unfollow action from Feed and Profile.
 if (isCurrentlyFollowing) {
     const displayName =
@@ -1821,8 +1822,7 @@ if (isCurrentlyFollowing) {
         if (_followLocks.has(lockKey)) return;
         _followLocks.add(lockKey);
 
-        const btn = buttonElement && buttonElement.nodeType === 1 ? buttonElement : null;
-        if (btn) btn.disabled = true;
+                if (btn) btn.disabled = true;
 
         try {
             const client =
