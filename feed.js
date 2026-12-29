@@ -486,6 +486,129 @@ async function fetchPosts(limit = 10, offset = 0) {
 
 window.fetchPosts = fetchPosts;
 
+// ============================================================
+// DATABASE-WIDE FEED SEARCH FETCH
+// Uses search_feed_posts_v1 RPC only.
+// Keeps the existing Feed fetch function unchanged.
+// ============================================================
+async function fetchSearchedFeedPosts(
+    searchText,
+    limit = 10,
+    offset = 0
+) {
+    const client = window.supabaseClient;
+
+    const query = String(searchText || '').trim();
+
+    if (!client || !query) {
+        return query ? null : [];
+    }
+
+    const safeLimit = Math.min(
+        Math.max(Number.parseInt(limit, 10) || 10, 1),
+        50
+    );
+
+    const safeOffset = Math.max(
+        Number.parseInt(offset, 10) || 0,
+        0
+    );
+
+    try {
+        const { data, error } = await client.rpc(
+            'search_feed_posts_v1',
+            {
+                p_search_text: query,
+                p_limit: safeLimit,
+                p_offset: safeOffset
+            }
+        );
+
+        if (error) {
+            console.error(
+                '[FEED SEARCH] RPC failed:',
+                error
+            );
+            return null;
+        }
+
+        let rpcPosts = Array.isArray(data)
+            ? data
+            : [];
+
+        if (rpcPosts.length === 0) {
+            return [];
+        }
+
+        // Safe public profile enrichment
+        const userIds = [
+            ...new Set(
+                rpcPosts
+                    .map(post => post?.user_id)
+                    .filter(isValidUUID)
+            )
+        ];
+
+        if (userIds.length > 0) {
+            const {
+                data: profilesData,
+                error: profilesError
+            } = await client.rpc(
+                'get_public_profiles',
+                {
+                    p_user_ids: userIds
+                }
+            );
+
+            if (profilesError) {
+                console.warn(
+                    '[FEED SEARCH] Profile lookup failed:',
+                    profilesError.message
+                );
+            } else if (Array.isArray(profilesData)) {
+                const profileMap = {};
+
+                profilesData.forEach(profile => {
+                    if (
+                        profile?.id &&
+                        isValidUUID(profile.id)
+                    ) {
+                        profileMap[profile.id] = profile;
+                    }
+                });
+
+                rpcPosts = rpcPosts.map(post => ({
+                    ...post,
+                    profiles:
+                        profileMap[post.user_id] || {}
+                }));
+            }
+        }
+
+        // Reuse the existing canonical mapper
+        const normalizedPosts = rpcPosts
+            .map(post => mapPostData(post))
+            .filter(Boolean);
+
+        // Reuse existing reaction-root identity logic
+        return await attachPostTreeRoots(
+            normalizedPosts,
+            client
+        );
+
+    } catch (error) {
+        console.error(
+            '[FEED SEARCH] Unexpected error:',
+            error
+        );
+
+        return null;
+    }
+}
+
+window.fetchSearchedFeedPosts =
+    fetchSearchedFeedPosts;
+
 /* ================================================================
  * PAGE FEED FETCH
  *
