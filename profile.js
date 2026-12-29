@@ -861,7 +861,7 @@
                  * Page tab must never write into profiles.
                  */
                 if (
-                    pageVisible &&
+                    pageViလုပ်မှာible &&
                     !profileVisible
                 ) {
                     throw new Error(
@@ -1203,7 +1203,7 @@ async function initProfileFollowButton(
                 // Unfollow ဖြစ်မှသာ အတည်ပြုချက် မေးမည်
                 if (currentFollowing) {
                     const confirmed = window.confirm(
-                        'ဒီအကောင့်ကို Unfollow လုပ်မှာ သေချာပါသလား။'
+                  'ဒီအကောင့်ကို Unfollow + Block လုပ်မှာ သေချာပါသလား။'
                     );
 
                     if (!confirmed) {
