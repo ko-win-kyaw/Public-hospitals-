@@ -957,7 +957,6 @@ async function loadFeedSearchResults(refresh = false) {
         }
     }
 }
-
 function ensureFeedPostSearchBar() {
     const feed = document.getElementById('newsFeed');
 
@@ -1034,7 +1033,9 @@ function ensureFeedPostSearchBar() {
         _feedSearchPage = 0;
         _feedSearchHasMore = false;
 
-        if (status) status.textContent = '';
+        if (status) {
+            status.textContent = '';
+        }
 
         loadFeedPosts(true);
         input.focus();
@@ -1045,6 +1046,7 @@ function ensureFeedPostSearchBar() {
 
     feed.parentNode.insertBefore(wrapper, feed);
 }
+
 async function loadFeedPosts(refresh = false, options = {}) {
     
     const feed = document.getElementById('newsFeed');
@@ -1114,6 +1116,11 @@ ensureFeedPostSearchBar();
                     offset
                 );
 
+            // Search started while normal Feed was fetching.
+// Do not append stale normal Feed results.
+if (_feedSearchQuery.trim()) {
+    return;
+}
             // ============================================================
             // FETCH FAILED
             // null = RPC / unexpected fetch failure
