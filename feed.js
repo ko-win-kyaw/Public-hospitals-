@@ -1797,6 +1797,26 @@ window.loadNotificationPost = loadNotificationPost;
     async function toggleFollowStatus(currentUserId, targetUserId, isCurrentlyFollowing = false, buttonElement = null) {
         if (!currentUserId || !targetUserId || currentUserId === targetUserId || !isValidUUID(currentUserId) || !isValidUUID(targetUserId)) return;
 
+        // Confirm every Unfollow action from Feed and Profile.
+if (isCurrentlyFollowing) {
+    const displayName =
+        btn?.closest('.post-card')
+            ?.querySelector('.post-user-name')
+            ?.textContent?.trim() ||
+        document.querySelector('#profileDisplayName')
+            ?.textContent?.trim() ||
+        'ဒီသူ';
+
+    const confirmed = await showUnfollowConfirmDialog(
+        displayName,
+        btn
+    );
+
+    if (!confirmed) return;
+
+    // Do not continue if the original button was removed.
+    if (btn && !btn.isConnected) return;
+}
         const lockKey = `${currentUserId}_${targetUserId}`;
         if (_followLocks.has(lockKey)) return;
         _followLocks.add(lockKey);
