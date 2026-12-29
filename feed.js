@@ -1053,6 +1053,10 @@ async function loadFeedPosts(refresh = false, options = {}) {
 if (!feed) return;
 
 ensureFeedPostSearchBar();
+    // Search mode: load database search results.
+if (_feedSearchQuery.trim()) {
+    return loadFeedSearchResults(true);
+}
     if (window._isFeedLoading && window._feedLoadPromise) {
         return window._feedLoadPromise;
     }
@@ -1259,7 +1263,6 @@ if (_feedSearchQuery.trim()) {
             // ============================================================
             feed.appendChild(fragment);
 
-            applyFeedPostSearch();
             // ============================================================
             // INFINITE SCROLL
             // ============================================================
