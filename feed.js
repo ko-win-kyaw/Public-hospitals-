@@ -1794,108 +1794,141 @@ window.loadNotificationPost = loadNotificationPost;
     // ============================================================
     // TOGGLE FOLLOW & PRELOAD STATES
     // ============================================================
-    async function toggleFollowStatus(currentUserId, targetUserId, isCurrentlyFollowing = false, buttonElement = null) {
-        if (!currentUserId || !targetUserId || currentUserId === targetUserId || !isValidUUID(currentUserId) || !isValidUUID(targetUserId)) return;
+  
+async function toggleFollowStatus(currentUserId, targetUserId, isCurrentlyFollowing = false, buttonElement = null) {
+    if (
+        !currentUserId ||
+        !targetUserId ||
+        currentUserId === targetUserId ||
+        !isValidUUID(currentUserId) ||
+        !isValidUUID(targetUserId)
+    ) return;
 
-        const btn = buttonElement && buttonElement.nodeType === 1 ? buttonElement : null;
-        // Confirm every Unfollow action from Feed and Profile.
-if (isCurrentlyFollowing) {
-    const displayName =
-        btn?.closest('.post-card')
-            ?.querySelector('.post-user-name')
-            ?.textContent?.trim() ||
-        document.querySelector('#profileDisplayName')
-            ?.textContent?.trim() ||
-        'ဒီသူ';
+    const btn = buttonElement && buttonElement.nodeType === 1
+        ? buttonElement
+        : null;
 
-    const confirmed = await showUnfollowConfirmDialog(
-        displayName,
-        btn
-    );
+    const lockKey = `${currentUserId}_${targetUserId}`;
 
-    if (!confirmed) return;
+    if (_followLocks.has(lockKey)) return;
+    _followLocks.add(lockKey);
 
-    // Do not continue if the original button was removed.
-    if (btn && !btn.isConnected) return;
-}
-        const lockKey = `${currentUserId}_${targetUserId}`;
-        if (_followLocks.has(lockKey)) return;
-        _followLocks.add(lockKey);
+    // Confirm every Unfollow action from Feed and Profile.
+    if (isCurrentlyFollowing) {
+        const displayName =
+            btn?.closest('.post-card')
+                ?.querySelector('.post-user-name')
+                ?.textContent?.trim() ||
+            document.querySelector('#profileDisplayName')
+                ?.textContent?.trim() ||
+            'ဒီသူ';
 
-                if (btn) btn.disabled = true;
+        let confirmed = false;
 
         try {
-            const client =
-                typeof window.getSupabaseClient === 'function'
-                    ? window.getSupabaseClient()
-                    : window.supabaseClient;
-
-            if (!client || typeof client.rpc !== 'function') {
-                throw new Error('SUPABASE_CLIENT_UNAVAILABLE');
-            }
-
-            const authenticatedUserId = window._state?.currentUserId;
-
-            if (
-                !isValidUUID(authenticatedUserId) ||
-                authenticatedUserId !== currentUserId
-            ) {
-                throw new Error('AUTH_REQUIRED');
-            }
-
-            if (
-                !isValidUUID(targetUserId) ||
-                targetUserId === authenticatedUserId
-            ) {
-                throw new Error('INVALID_FOLLOW_TARGET');
-            }
-
-            // Canonical RPC: the server determines the authenticated follower.
-            const { data, error } = await client.rpc(
-                'toggle_follow',
-                {
-                    p_following_id: targetUserId
-                }
+            confirmed = await showUnfollowConfirmDialog(
+                displayName,
+                btn
             );
-
-            if (error) {
-                console.error('[FOLLOW] toggle_follow failed:', error);
-                throw error;
-            }
-
-            const result = Array.isArray(data) ? data[0] : data;
-
-            const isFollowingResult =
-                typeof result === 'boolean'
-                    ? result
-                    : typeof result?.is_following === 'boolean'
-                        ? result.is_following
-                        : null;
-
-            if (isFollowingResult === null) {
-                throw new Error('INVALID_FOLLOW_RESPONSE');
-            }
-
-            _followingAuthorIds.set(targetUserId, isFollowingResult);
-            if (btn) {
-                btn.innerText = isFollowingResult ? '−' : '+';
-                btn.style.backgroundColor = isFollowingResult ? '#ef4444' : '#3b82f6';
-                btn.dataset.isFollowing = isFollowingResult ? 'true' : 'false';
-            }
-
-            window.dispatchEvent(new CustomEvent('followStatusChanged', {
-                detail: { targetUserId, isFollowing: isFollowingResult }
-            }));
-
         } catch (err) {
-            _toast(`❌ Follow/Unfollow မအောင်မြင်ပါ: ${err.message}`, 'error');
-        } finally {
-            setTimeout(() => _followLocks.delete(lockKey), 400);
-            if (btn) btn.disabled = false;
+            _followLocks.delete(lockKey);
+            return;
+        }
+
+        if (!confirmed || (btn && !btn.isConnected)) {
+            _followLocks.delete(lockKey);
+            return;
         }
     }
-    window.toggleFollowStatus = toggleFollowStatus;
 
+    if (btn) btn.disabled = true;
+
+    try {
+        const client =
+            typeof window.getSupabaseClient === 'function'
+                ? window.getSupabaseClient()
+                : window.supabaseClient;
+
+        if (!client || typeof client.rpc !== 'function') {
+            throw new Error('SUPABASE_CLIENT_UNAVAILABLE');
+        }
+
+        const authenticatedUserId = window._state?.currentUserId;
+
+        if (
+            !isValidUUID(authenticatedUserId) ||
+            authenticatedUserId !== currentUserId
+        ) {
+            throw new Error('AUTH_REQUIRED');
+        }
+
+        if (
+            !isValidUUID(targetUserId) ||
+            targetUserId === authenticatedUserId
+        ) {
+            throw new Error('INVALID_FOLLOW_TARGET');
+        }
+
+        // Canonical RPC: the server determines the authenticated follower.
+        const { data, error } = await client.rpc(
+            'toggle_follow',
+            {
+                p_following_id: targetUserId
+            }
+        );
+
+        if (error) {
+            console.error('[FOLLOW] toggle_follow failed:', error);
+            throw error;
+        }
+
+        const result = Array.isArray(data) ? data[0] : data;
+
+        const isFollowingResult =
+            typeof result === 'boolean'
+                ? result
+                : typeof result?.is_following === 'boolean'
+                    ? result.is_following
+                    : null;
+
+        if (isFollowingResult === null) {
+            throw new Error('INVALID_FOLLOW_RESPONSE');
+        }
+
+        _followingAuthorIds.set(targetUserId, isFollowingResult);
+
+        if (btn) {
+            btn.innerText = isFollowingResult ? '−' : '+';
+            btn.style.backgroundColor = isFollowingResult
+                ? '#ef4444'
+                : '#3b82f6';
+            btn.dataset.isFollowing = isFollowingResult
+                ? 'true'
+                : 'false';
+        }
+
+        window.dispatchEvent(new CustomEvent('followStatusChanged', {
+            detail: {
+                targetUserId,
+                isFollowing: isFollowingResult
+            }
+        }));
+
+    } catch (err) {
+        _toast(
+            `❌ Follow/Unfollow မအောင်မြင်ပါ: ${err.message}`,
+            'error'
+        );
+    } finally {
+        _followLocks.delete(lockKey);
+
+        if (btn) btn.disabled = false;
+    }
+}
+
+window.toggleFollowStatus = toggleFollowStatus;
+
+              
     async function preloadFollowingStates(currentUserId, postsData) {
         if (!isValidUUID(currentUserId) || !Array.isArray(postsData) || postsData.length === 0) return;
         const authorIds = Array.from(new Set(postsData.map(p => p.user_id).filter(id => isValidUUID(id) && id !== currentUserId)));
