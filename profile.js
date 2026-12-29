@@ -1145,12 +1145,15 @@
         isFollowing =
             isFollowing === true;
 
-        updateProfileFollowButton(
-            button,
-            isFollowing,
-            targetUserId
-        );
+     
+        // Keep the current profile identity on the reusable button.
+button.dataset.currentUserId = currentUserId;
 
+updateProfileFollowButton(
+    button,
+    isFollowing,
+    targetUserId
+);
         // Duplicate listener မဖြစ်အောင်
         if (
             button.dataset.followHandlerInstalled ===
@@ -1162,38 +1165,47 @@
         button.dataset.followHandlerInstalled =
             'true';
 
-        button.addEventListener(
-            'click',
-            function (event) {
-                event.preventDefault();
-                event.stopPropagation();
+        
+button.addEventListener(
+    'click',
+    function (event) {
+        event.preventDefault();
+        event.stopPropagation();
 
-                // ကိုယ့်အကောင့်ကို နှိပ်မိရင် ဘာမှမလုပ်ဘူး
-                if (window._state?.currentUserId === targetUserId) {
-                    return;
-                }
+        // Read the latest profile IDs from the reusable button.
+        const activeCurrentUserId =
+            button.dataset.currentUserId;
 
-                const currentFollowing =
-                    button.dataset.isFollowing ===
-                    'true';
+        const activeTargetUserId =
+            button.dataset.targetUserId;
 
-                if (
-                    typeof window.toggleFollowStatus !==
-                    'function'
-                ) {
-                    return;
-                }
+        if (
+            !isValidUUID(activeCurrentUserId) ||
+            !isValidUUID(activeTargetUserId) ||
+            activeCurrentUserId === activeTargetUserId ||
+            window._state?.currentUserId !== activeCurrentUserId
+        ) {
+            return;
+        }
 
-                window.toggleFollowStatus(
-                    currentUserId,
-                    targetUserId,
-                    currentFollowing,
-                    button
-                );
-            }
+        const currentFollowing =
+            button.dataset.isFollowing === 'true';
+
+        if (
+            typeof window.toggleFollowStatus !==
+            'function'
+        ) {
+            return;
+        }
+
+        window.toggleFollowStatus(
+            activeCurrentUserId,
+            activeTargetUserId,
+            currentFollowing,
+            button
         );
     }
-
+);
     // ============================================================
     // PROFILE INITIALIZATION
     // ============================================================
