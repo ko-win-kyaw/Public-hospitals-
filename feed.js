@@ -2553,15 +2553,15 @@ window.editPostText = function(post, card) {
 
         const title = document.createElement('div');
         title.id = 'emotionUnfollowTitle';
-        title.textContent = 'Unfollow လုပ်မှာ သေချာလား?';
+        title.textContent = 'Unfollow and Block this user?';
         title.style.cssText =
             'font-size:16px;font-weight:700;margin-bottom:8px;';
 
         const subtitle = document.createElement('div');
         subtitle.id = 'emotionUnfollowSubtitle';
         subtitle.textContent =
-            `${displayName || 'ဒီသူ'} ကို Unfollow လုပ်တော့မယ်။`;
-        subtitle.style.cssText =
+    `${displayName || 'ဒီသူ'} ကို Unfollow လုပ်ပြီး Block လုပ်ပါမည်။`;
+            subtitle.style.cssText =
             'font-size:13px;color:#666;margin-bottom:20px;' +
             'line-height:1.6;overflow-wrap:anywhere;';
 
@@ -2580,8 +2580,8 @@ window.editPostText = function(post, card) {
 
         const confirmButton = document.createElement('button');
         confirmButton.type = 'button';
-        confirmButton.textContent = 'Unfollow';
-        confirmButton.style.cssText =
+        confirmButton.textContent = 'Unfollow + Block';
+           confirmButton.style.cssText =
             'flex:1;min-height:44px;padding:10px;' +
             'border:none;border-radius:8px;' +
             'background:#ef4444;color:#fff;' +
