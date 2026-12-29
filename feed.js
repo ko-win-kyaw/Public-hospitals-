@@ -4156,88 +4156,32 @@ function renderPostTextBlock(contentDiv, rawContent) {
             followBtn.dataset.currentUserId = currentUserId;
             followBtn.dataset.targetUserId = userId;
             followBtn.dataset.isFollowing = isFollowingAuthor ? 'true' : 'false';
-          followBtn.addEventListener('click', async (ev) => {
+
+            followBtn.addEventListener('click', async (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
 
     const button = ev.currentTarget;
 
-    // Pending operation ရှိနေရင် ထပ်မလုပ်ပါ။
     if (button.dataset.followPending === 'true') {
         return;
     }
 
-    const cid = button.dataset.currentUserId;
-    const tid = button.dataset.targetUserId;
-    const isFollowingNow =
-        button.dataset.isFollowing === 'true';
-
-    if (typeof window.toggleFollowStatus !== 'function') {
-        return;
-    }
-
-    // Follow ကို အရင်လို ချက်ချင်းလုပ်ပါ။
-    if (!isFollowingNow) {
-        button.dataset.followPending = 'true';
-
-        try {
-            await window.toggleFollowStatus(
-                cid,
-                tid,
-                false,
-                button
-            );
-        } finally {
-            delete button.dataset.followPending;
-        }
-
-        return;
-    }
-
-    // Unfollow အတွက် Confirmation လိုအပ်သည်။
     button.dataset.followPending = 'true';
 
     try {
-        const displayName = button.closest('.post-card')
-            ?.querySelector('.post-user-name')
-            ?.textContent?.trim();
-
-        const confirmed = await showUnfollowConfirmDialog(
-            displayName,
-            button
-        );
-
-        if (!confirmed) {
-            return;
-        }
-
-        // Modal ဖွင့်ထားစဉ် DOM ပြောင်းသွားလျှင်
-        // stale button မှတစ်ဆင့် RPC မခေါ်ပါ။
-        if (!button.isConnected) {
-            return;
-        }
-
-        if (
-            button.dataset.currentUserId !== cid ||
-            button.dataset.targetUserId !== tid ||
-            button.dataset.isFollowing !== 'true'
-        ) {
-            return;
-        }
-
         await window.toggleFollowStatus(
-            cid,
-            tid,
-            true,
+            button.dataset.currentUserId,
+            button.dataset.targetUserId,
+            button.dataset.isFollowing === 'true',
             button
         );
-
     } finally {
         delete button.dataset.followPending;
     }
 });
-
             
+                    
 
             avatarWrapper.appendChild(followBtn);
         }
