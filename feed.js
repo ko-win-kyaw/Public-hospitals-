@@ -810,9 +810,15 @@ window.fetchPageFeed =
 
 
 // ================================================================
-// FEED POST SEARCH
+// FEED POST SEARCH — DATABASE-WIDE
 // ================================================================
 let _feedSearchQuery = '';
+let _feedSearchPage = 0;
+let _feedSearchHasMore = false;
+let _feedSearchLoading = false;
+let _feedSearchPending = false;
+let _feedSearchRequestId = 0;
+let _feedSearchDebounceTimer = null;
 
 function normalizeFeedSearchText(value) {
     return String(value ?? '')
@@ -820,35 +826,134 @@ function normalizeFeedSearchText(value) {
         .toLocaleLowerCase();
 }
 
-function applyFeedPostSearch() {
+async function loadFeedSearchResults(refresh = false) {
     const feed = document.getElementById('newsFeed');
     const status = document.getElementById('feedPostSearchStatus');
+    const query = _feedSearchQuery.trim();
 
-    if (!feed) return;
+    if (!feed || !query) return;
 
-    const query = normalizeFeedSearchText(_feedSearchQuery.trim());
-    const cards = Array.from(feed.querySelectorAll('.post-card'));
-    let visibleCount = 0;
+    if (_feedSearchLoading) {
+        if (refresh) _feedSearchPending = true;
+        return;
+    }
 
-    cards.forEach(card => {
-        const text = card.dataset.searchText || '';
-        const matches = !query ||
-            normalizeFeedSearchText(text).includes(query);
+    if (refresh) {
+        _feedSearchRequestId++;
+        _feedSearchPage = 0;
+        _feedSearchHasMore = true;
+    }
 
-        card.hidden = !matches;
+    if (!_feedSearchHasMore) return;
 
-        if (matches) visibleCount++;
-    });
+    const requestId = _feedSearchRequestId;
+    const perPage = 10;
+    const offset = _feedSearchPage * perPage;
+
+    _feedSearchLoading = true;
 
     if (status) {
-        if (!query) {
-            status.textContent = '';
-        } else if (visibleCount === 0) {
+        status.textContent = 'ရှာဖွေနေပါသည်...';
+    }
+
+    try {
+        const postsData = await fetchSearchedFeedPosts(
+            query,
+            perPage,
+            offset
+        );
+
+        // Ignore an outdated response if the query changed.
+        if (
+            requestId !== _feedSearchRequestId ||
+            query !== _feedSearchQuery.trim()
+        ) {
+            return;
+        }
+
+        if (postsData === null) {
+            if (status) {
+                status.textContent =
+                    'ရှာဖွေမှု မအောင်မြင်ပါ။ ခဏနေ ပြန်ကြိုးစားပါ။';
+            }
+            return;
+        }
+
+        if (refresh) {
+            feed.replaceChildren();
+        }
+
+        if (postsData.length === 0 && _feedSearchPage === 0) {
+            const emptyDiv = document.createElement('div');
+            emptyDiv.className = 'feed-empty-state';
+            emptyDiv.style.cssText =
+                'text-align:center;padding:40px;color:#666;font-size:14px;';
+            emptyDiv.textContent = '🔎 ရှာဖွေမှုနှင့် ကိုက်ညီသော Post မတွေ့ပါ။';
+            feed.replaceChildren(emptyDiv);
+
+            _feedSearchHasMore = false;
+
+            if (status) {
+                status.textContent = 'ရှာဖွေမှု ပြီးဆုံးပါပြီ။';
+            }
+            return;
+        }
+
+        const fragment = document.createDocumentFragment();
+
+        postsData.forEach(post => {
+            try {
+                const card =
+                    typeof window.createPostElement === 'function'
+                        ? window.createPostElement(post)
+                        : createPostElement(post);
+
+                if (card) fragment.appendChild(card);
+            } catch (postErr) {
+                console.error(
+                    '[FEED SEARCH] Post render failed:',
+                    post?.id || 'UNKNOWN_POST',
+                    postErr
+                );
+            }
+        });
+
+        feed.appendChild(fragment);
+
+        _feedSearchPage++;
+        _feedSearchHasMore = postsData.length === perPage;
+
+        if (status) {
             status.textContent =
-                'မတွေ့ပါ။ လက်ရှိ Load ဖြစ်ထားသော Post များကိုသာ ရှာဖွေထားပါသည်။';
-        } else {
+                `${feed.querySelectorAll('.post-card').length} ခု ပြထားသည်။`;
+        }
+
+        if (
+            _feedSearchHasMore &&
+            typeof window.setupInfiniteScroll === 'function'
+        ) {
+            window.setupInfiniteScroll();
+        }
+
+    } catch (error) {
+        console.error('[FEED SEARCH] Load failed:', error);
+
+        if (status) {
             status.textContent =
-                `${visibleCount} ခု တွေ့ရှိသည် (လက်ရှိ Load ဖြစ်ထားသော Post များ)`;
+                'ရှာဖွေမှု မအောင်မြင်ပါ။ ခဏနေ ပြန်ကြိုးစားပါ။';
+        }
+
+    } finally {
+        _feedSearchLoading = false;
+
+        if (_feedSearchPending) {
+            _feedSearchPending = false;
+
+            if (_feedSearchQuery.trim()) {
+                setTimeout(() => {
+                    loadFeedSearchResults(true);
+                }, 0);
+            }
         }
     }
 }
@@ -857,7 +962,6 @@ function ensureFeedPostSearchBar() {
     const feed = document.getElementById('newsFeed');
 
     if (!feed || !feed.parentNode) return;
-
     if (document.getElementById('feedPostSearchBar')) return;
 
     const wrapper = document.createElement('div');
@@ -873,7 +977,7 @@ function ensureFeedPostSearchBar() {
 
     const input = document.createElement('input');
     input.type = 'search';
-    input.placeholder = '🔎 လက်ရှိ Feed ထဲက Post များ ရှာရန်...';
+    input.placeholder = '🔎 Feed Post အားလုံးကို ရှာရန်...';
     input.setAttribute('aria-label', 'Feed Post များ ရှာရန်');
     input.autocomplete = 'off';
     input.style.cssText =
@@ -897,13 +1001,42 @@ function ensureFeedPostSearchBar() {
 
     input.addEventListener('input', () => {
         _feedSearchQuery = input.value;
-        applyFeedPostSearch();
+
+        if (_feedSearchDebounceTimer) {
+            clearTimeout(_feedSearchDebounceTimer);
+        }
+
+        if (!_feedSearchQuery.trim()) {
+            _feedSearchRequestId++;
+            _feedSearchPending = false;
+            _feedSearchPage = 0;
+            _feedSearchHasMore = false;
+
+            loadFeedPosts(true);
+            return;
+        }
+
+        _feedSearchDebounceTimer = setTimeout(() => {
+            loadFeedSearchResults(true);
+        }, 350);
     });
 
     clearButton.addEventListener('click', () => {
         input.value = '';
         _feedSearchQuery = '';
-        applyFeedPostSearch();
+
+        if (_feedSearchDebounceTimer) {
+            clearTimeout(_feedSearchDebounceTimer);
+        }
+
+        _feedSearchRequestId++;
+        _feedSearchPending = false;
+        _feedSearchPage = 0;
+        _feedSearchHasMore = false;
+
+        if (status) status.textContent = '';
+
+        loadFeedPosts(true);
         input.focus();
     });
 
@@ -912,7 +1045,6 @@ function ensureFeedPostSearchBar() {
 
     feed.parentNode.insertBefore(wrapper, feed);
 }
-
 async function loadFeedPosts(refresh = false, options = {}) {
     
     const feed = document.getElementById('newsFeed');
