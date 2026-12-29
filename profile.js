@@ -1895,19 +1895,7 @@ if (deleteBtn) {
                     return {
                         ...post,
 
-                                    // =========================================================
-            // ATTACH ROOT POST IDENTITY
-            // =========================================================
-            if (
-                typeof window.attachPostTreeRoots ===
-                'function'
-            ) {
-                normalizedPosts =
-                    await window.attachPostTreeRoots(
-                        normalizedPosts
-                    );
-            }
-
+ 
                         // =============================================
                         // AUTHOR = PROFILE OWNER / SHARER
                         //
@@ -2014,6 +2002,18 @@ if (deleteBtn) {
                     };
                 });
 
+        // =========================================================
+// ATTACH ROOT POST IDENTITY
+// =========================================================
+if (
+    typeof window.attachPostTreeRoots ===
+    'function'
+) {
+    normalizedPosts =
+        await window.attachPostTreeRoots(
+            normalizedPosts
+        );
+}
             // =========================================================
             // ADD TO STORE
             // =========================================================
