@@ -3635,91 +3635,115 @@ window.editPostText = function(post, card) {
     // INFINITE SCROLL
     // ================================================================
     function setupInfiniteScroll() {
-        const feed = document.getElementById(
-            'newsFeed'
-        );
+    const feed = document.getElementById(
+        'newsFeed'
+    );
 
-        if (!feed) {
-            return;
-        }
-
-        // ------------------------------------------------------------
-        // Disconnect previous observer
-        // ------------------------------------------------------------
-        if (_infiniteScrollObserver) {
-            try {
-                _infiniteScrollObserver.disconnect();
-            } catch (err) {
-                console.warn(
-                    '[Feed] Failed to disconnect old observer:',
-                    err
-                );
-            }
-            _infiniteScrollObserver = null;
-        }
-
-        if (
-            typeof IntersectionObserver !== 'function'
-        ) {
-            console.warn(
-                '[Feed] IntersectionObserver unavailable.'
-            );
-            return;
-        }
-
-        // ------------------------------------------------------------
-        // Create exactly one observer
-        // ------------------------------------------------------------
-        _infiniteScrollObserver = new IntersectionObserver(
-            (entries) => {
-                const entry = entries[0];
-
-                if (
-                    !entry ||
-                    !entry.isIntersecting
-                ) {
-                    return;
-                }
-
-                const state = window._state || {};
-
-                if (
-                    state.hasMorePosts !== true
-                ) {
-                    return;
-                }
-
-                if (
-                    state.isLoadingMore === true
-                ) {
-                    return;
-                }
-
-                loadFeedPosts(false);
-            },
-            {
-                root: null,
-                // Start loading before user
-                // reaches the absolute bottom.
-                rootMargin: '500px 0px',
-                threshold: 0
-            }
-        );
-
-        // ------------------------------------------------------------
-        // Observe current last post
-        // ------------------------------------------------------------
-        const lastPost = feed.lastElementChild;
-
-        if (lastPost) {
-            _infiniteScrollObserver.observe(
-                lastPost
-            );
-        }
+    if (!feed) {
+        return;
     }
 
-    window.setupInfiniteScroll = setupInfiniteScroll;
+    // ------------------------------------------------------------
+    // Disconnect previous observer
+    // ------------------------------------------------------------
+    if (_infiniteScrollObserver) {
+        try {
+            _infiniteScrollObserver.disconnect();
+        } catch (err) {
+            console.warn(
+                '[Feed] Failed to disconnect old observer:',
+                err
+            );
+        }
 
+        _infiniteScrollObserver = null;
+    }
+
+    if (
+        typeof IntersectionObserver !== 'function'
+    ) {
+        console.warn(
+            '[Feed] IntersectionObserver unavailable.'
+        );
+        return;
+    }
+
+    // ------------------------------------------------------------
+    // Create exactly one observer
+    // ------------------------------------------------------------
+    _infiniteScrollObserver = new IntersectionObserver(
+        (entries) => {
+            const entry = entries[0];
+
+            if (
+                !entry ||
+                !entry.isIntersecting
+            ) {
+                return;
+            }
+
+            const state = window._state || {};
+
+            // ----------------------------------------------------
+            // DATABASE SEARCH MODE
+            // Load next 10 search results
+            // ----------------------------------------------------
+            if (
+                typeof _feedSearchQuery !== 'undefined' &&
+                _feedSearchQuery.trim()
+            ) {
+                if (
+                    _feedSearchHasMore &&
+                    !_feedSearchLoading
+                ) {
+                    loadFeedSearchResults(false);
+                }
+
+                return;
+            }
+
+            // ----------------------------------------------------
+            // NORMAL FEED MODE
+            // Keep existing pagination
+            // ----------------------------------------------------
+            if (
+                state.hasMorePosts !== true
+            ) {
+                return;
+            }
+
+            if (
+                state.isLoadingMore === true
+            ) {
+                return;
+            }
+
+            loadFeedPosts(false);
+        },
+        {
+            root: null,
+
+            // Start loading before user
+            // reaches the absolute bottom.
+            rootMargin: '500px 0px',
+
+            threshold: 0
+        }
+    );
+
+    // ------------------------------------------------------------
+    // Observe current last post
+    // ------------------------------------------------------------
+    const lastPost = feed.lastElementChild;
+
+    if (lastPost) {
+        _infiniteScrollObserver.observe(
+            lastPost
+        );
+    }
+}
+
+window.setupInfiniteScroll = setupInfiniteScroll;
     // ============================================================
     // POST ELEMENT BUILDER
     // ============================================================
