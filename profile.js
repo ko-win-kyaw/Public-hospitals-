@@ -738,9 +738,9 @@
         }
 
         const payload = {
-            [field]: imageUrl,
-            updated_at: new Date().toISOString()
-        };
+    [field]: imageUrl
+};
+        
 
         console.log('[PROFILE] Saving image:', {
             field,
