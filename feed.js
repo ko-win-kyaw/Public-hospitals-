@@ -4324,6 +4324,11 @@ function renderPostTextBlock(contentDiv, rawContent) {
         const isAdmin = !!(window._state?.isAdmin || currentUser.is_admin || currentUser.role === 'admin' || currentUser.is_senior_admin || currentUser.role === 'senior_admin');
         const isOwner = !!(currentUserId && post.user_id === currentUserId);
 
+        const isSharedPost =
+    post.is_shared_profile_post === true ||
+    isValidUUID(post.source_post_id);
+
+const canEditPost = isOwner && !isSharedPost;
         if (isAdmin || isOwner) {
             const menuWrap = document.createElement('div');
             menuWrap.className = 'post-admin-actions';
@@ -4340,7 +4345,7 @@ function renderPostTextBlock(contentDiv, rawContent) {
             }
 
             
-if (isOwner) {
+    if (canEditPost) {
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.style.cssText =
