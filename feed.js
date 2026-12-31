@@ -353,7 +353,7 @@ async function fetchPosts(limit = 10, offset = 0) {
             data,
             error
         } = await window.supabaseClient.rpc(
-        'get_feed_posts_with_source_v2',
+        'get_feed_posts_with_source_v3',
             {
                 p_user_id: userId,
                 p_limit: limit,
@@ -469,10 +469,8 @@ async function fetchPosts(limit = 10, offset = 0) {
         // -----------------------------------------
         // ATTACH ROOT POST IDENTITY
         // -----------------------------------------
-        return await attachPostTreeRoots(
-            normalizedPosts,
-            window.supabaseClient
-        );
+        
+        return normalizedPosts;
     } catch (err) {
 
         console.error(
