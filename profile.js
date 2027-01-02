@@ -3839,20 +3839,6 @@ const isProfileOwner =
                 return;
             }
 
-            
-            // Browser compatibility:
-            // Open the file picker directly from the user's click.
-            const trigger = document.querySelector(
-                `label[for="${id}"]`
-            );
-
-            if (trigger) {
-                trigger.addEventListener('click', event => {
-                    event.preventDefault();
-                    input.click();
-                });
-            }
-
 
             input.addEventListener('change', event => {
                 const fileInput = event.currentTarget;
